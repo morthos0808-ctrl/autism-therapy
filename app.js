@@ -937,7 +937,7 @@
     {
       id: "expression-water",
       prompt: "你想喝水，可以说什么？",
-      display: makeScene("cup"),
+      display: `<img src="assets/cupowater.jpg" alt="" loading="eager" decoding="async" />`,
       displayLabel: "一杯水",
       options: makeOptionSet("我想喝水，可以吗？", ["我不用水。", "这是红色。"]),
       success: "很好，这样说很清楚。",
@@ -945,7 +945,7 @@
     {
       id: "expression-blocks",
       prompt: "你想玩积木，可以说什么？",
-      display: makeScene("blocks"),
+      display: `<img src="assets/colorblocks.webp" alt="" loading="eager" decoding="async" />`,
       displayLabel: "几块彩色积木",
       options: makeOptionSet("我可以玩积木吗？", ["积木不好。", "我要睡觉。"]),
       success: "很好，可以这样说。",
@@ -953,7 +953,7 @@
     {
       id: "expression-sound",
       prompt: "声音太大了，可以说什么？",
-      display: makeScene("sound"),
+      display: `<img src="assets/coverears.png" alt="" loading="eager" decoding="async" />`,
       displayLabel: "很大的声音",
       options: makeOptionSet("声音太大了，请小一点。", ["声音不见了。", "请大声一点。"]),
       success: "很好，你表达了感受。",
@@ -961,7 +961,7 @@
     {
       id: "expression-rest",
       prompt: "你累了，可以说什么？",
-      display: makeScene("rest"),
+      display: `<img src="assets/resting.webp" alt="" loading="eager" decoding="async" />`,
       displayLabel: "一个人在休息",
       options: makeOptionSet("我累了，想休息一下。", ["我不累。", "我想跑步。"]),
       success: "很好，你表达了需要。",
@@ -969,7 +969,7 @@
     {
       id: "expression-gift",
       prompt: "你喜欢这个礼物，可以说什么？",
-      display: makeScene("gift"),
+      display: `<img src="assets/gift.jpg" alt="" loading="eager" decoding="async" />`,
       displayLabel: "一份礼物",
       options: makeOptionSet("我很喜欢，谢谢你！", ["我不需要。", "这是什么颜色？"]),
       success: "很好，表达了喜欢和感谢。",
@@ -977,7 +977,7 @@
     {
       id: "expression-repeat",
       prompt: "你没听懂，可以说什么？",
-      display: makeScene("ask"),
+      display: `<img src="assets/askingforhelp.webp" alt="" loading="eager" decoding="async" />`,
       displayLabel: "一个问号",
       options: makeOptionSet("可以再说一遍吗？", ["我知道了。", "请走开。"]),
       success: "很好，你请求了帮助。",
@@ -988,7 +988,7 @@
     {
       id: "social-turn",
       prompt: "大家轮流说话。轮到你时怎么做？",
-      display: makeScene("turn"),
+      display: `<img src="assets/grouptalking.webp" alt="" loading="eager" decoding="async" />`,
       displayLabel: "轮到你了",
       options: makeOptionSet("我来说，然后听别人说。", ["一直说，不让别人说。", "直接走开。"]),
       success: "很好，这叫轮流。",
@@ -996,7 +996,7 @@
     {
       id: "social-join",
       prompt: "同学正在搭积木，你想加入。怎么说？",
-      display: makeScene("join"),
+      display: `<img src="assets/colorblocks.webp" alt="" loading="eager" decoding="async" />`,
       displayLabel: "同学正在玩积木",
       options: makeOptionSet("我可以一起玩吗？", ["把积木拿走。", "不要玩了。"]),
       success: "很好，你礼貌地加入了。",
@@ -1004,7 +1004,7 @@
     {
       id: "social-space",
       prompt: "排队时有人站得很近。你会怎么做？",
-      display: makeScene("space"),
+      display: `<img src="assets/queuing.webp" alt="" loading="eager" decoding="async" />`,
       displayLabel: "两个人站得很近",
       options: makeOptionSet("后退一点，留出空间。", ["推他一下。", "紧贴着他。"]),
       success: "很好，你保持了个人空间。",
@@ -1012,7 +1012,7 @@
     {
       id: "social-thanks",
       prompt: "朋友把玩具递给你。你会怎么做？",
-      display: makeScene("thanks"),
+      display: `<img src="assets/colorblocks.webp" alt="" loading="eager" decoding="async" />`,
       displayLabel: "朋友递来玩具",
       options: makeOptionSet("说谢谢，然后好好玩。", ["不看他，直接拿走。", "把玩具丢掉。"]),
       success: "很好，你有礼貌地接受了。",
@@ -1020,7 +1020,7 @@
     {
       id: "social-listen",
       prompt: "别人正在说话。你会怎么做？",
-      display: makeScene("listening"),
+      display: `<img src="assets/conversation.webp" alt="" loading="eager" decoding="async" />`,
       displayLabel: "一个人在说话",
       options: makeOptionSet("看着他，认真听。", ["大声说话。", "一直看别处。"]),
       success: "很好，这是认真倾听。",
@@ -1028,7 +1028,7 @@
     {
       id: "social-friends",
       prompt: "大家一起做游戏。你会怎么做？",
-      display: makeScene("friends"),
+      display: `<img src="assets/colorblocks.webp" alt="" loading="eager" decoding="async" />`,
       displayLabel: "几个小朋友在一起",
       options: makeOptionSet("和大家一起合作。", ["只让自己赢。", "不让别人参加。"]),
       success: "很好，合作让游戏更开心。",
