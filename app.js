@@ -1206,13 +1206,31 @@
 
   const els = {
     aboutScreen: document.getElementById("screen-about"),
+    signinScreen: document.getElementById("screen-signin"),
     startScreen: document.getElementById("screen-start"),
     menuScreen: document.getElementById("screen-menu"),
     practiceScreen: document.getElementById("screen-practice"),
     aboutStartBtn: document.getElementById("about-start-btn"),
+    signinBackBtn: document.getElementById("signin-back-btn"),
+    signinForm: document.getElementById("signin-form"),
+    signinLoginTab: document.getElementById("signin-login-tab"),
+    signinSignupTab: document.getElementById("signin-signup-tab"),
+    signinNickname: document.getElementById("signin-nickname"),
+    signinPin: document.getElementById("signin-pin"),
+    signinConfirmPin: document.getElementById("signin-confirm-pin"),
+    signinConfirmPinField: document.getElementById("confirm-pin-field"),
+    signinChildNickname: document.getElementById("signin-child-nickname"),
+    signinChildNicknameField: document.getElementById("child-nickname-field"),
+    consentTerms: document.getElementById("consent-terms"),
+    consentVoice: document.getElementById("consent-voice"),
+    signinError: document.getElementById("signin-error"),
+    signinSubmitBtn: document.getElementById("signin-submit-btn"),
+    signinGuestBtn: document.getElementById("signin-guest-btn"),
     startAboutBtn: document.getElementById("start-about-btn"),
     startBtn: document.getElementById("start-btn"),
     menuBackBtn: document.getElementById("menu-back-btn"),
+    logoutBtn: document.getElementById("logout-btn"),
+    settingsAccount: document.getElementById("settings-account"),
     menuCards: Array.from(document.querySelectorAll(".menu-card[data-module]")),
     settingsBtn: document.getElementById("settings-btn"),
     quitBtn: document.getElementById("quit-btn"),
@@ -1252,6 +1270,270 @@
   let sessionTotal = 0;
   let sessionIndex = 0;
   let sessionRewarded = false;
+  let signinMode = "login";
+  let currentUser = null;
+  let pendingResults = [];
+  let practiceSessionId = null;
+
+  const config = window.AUTISM_THERAPY_CONFIG || {};
+  const apiUrl = config.apiUrl || "";
+  const policyVersion = config.policyVersion || "1.0";
+  const authStorageKey = "autism-therapy-auth-v1";
+  const demoFamiliesKey = "autism-therapy-families-v1";
+  const demoResultsKey = "autism-therapy-results-v1";
+
+  function readJson(key, fallback) {
+    try {
+      const raw = localStorage.getItem(key);
+      return raw ? JSON.parse(raw) : fallback;
+    } catch (error) {
+      return fallback;
+    }
+  }
+
+  function writeJson(key, value) {
+    try {
+      localStorage.setItem(key, JSON.stringify(value));
+    } catch (error) {
+      return false;
+    }
+    return true;
+  }
+
+  async function hashText(value) {
+    const bytes = new TextEncoder().encode(value);
+    if (globalThis.crypto && crypto.subtle) {
+      const digest = await crypto.subtle.digest("SHA-256", bytes);
+      return Array.from(new Uint8Array(digest))
+        .map((byte) => byte.toString(16).padStart(2, "0"))
+        .join("");
+    }
+    let hash = 2166136261;
+    bytes.forEach((byte) => {
+      hash ^= byte;
+      hash = Math.imul(hash, 16777619);
+    });
+    return (hash >>> 0).toString(16).padStart(8, "0");
+  }
+
+  function makeToken() {
+    if (globalThis.crypto && crypto.randomUUID) {
+      return crypto.randomUUID();
+    }
+    return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  }
+
+  async function demoRequest(action, payload) {
+    const families = readJson(demoFamiliesKey, []);
+
+    if (action === "signup") {
+      if (families.some((entry) => entry.nickname === payload.nickname)) {
+        throw new Error("这个家庭昵称已被使用，请换一个。");
+      }
+      const family = {
+        id: makeToken(),
+        nickname: payload.nickname,
+        pinHash: await hashText(payload.pin),
+        childNickname: payload.childNickname || "",
+        consent: {
+          policyVersion,
+          acceptedAt: new Date().toISOString(),
+          voice: Boolean(payload.voiceConsent),
+        },
+      };
+      families.push(family);
+      writeJson(demoFamiliesKey, families);
+      return { token: `demo-${makeToken()}`, nickname: family.nickname };
+    }
+
+    if (action === "login") {
+      const pinHash = await hashText(payload.pin);
+      const family = families.find(
+        (entry) => entry.nickname === payload.nickname && entry.pinHash === pinHash,
+      );
+      if (!family) {
+        throw new Error("昵称或 PIN 不正确。");
+      }
+      return { token: `demo-${makeToken()}`, nickname: family.nickname };
+    }
+
+    if (action === "record") {
+      const results = readJson(demoResultsKey, []);
+      results.push(...payload.results);
+      writeJson(demoResultsKey, results);
+      return { saved: payload.results.length };
+    }
+
+    return { ok: true };
+  }
+
+  async function apiRequest(action, payload) {
+    if (!apiUrl) {
+      return demoRequest(action, payload);
+    }
+
+    let response;
+    try {
+      response = await fetch(apiUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action, ...payload }),
+      });
+    } catch (error) {
+      throw new Error("无法连接服务器，请稍后再试。");
+    }
+
+    const data = await response.json().catch(() => null);
+    if (!response.ok || !data || data.error) {
+      throw new Error((data && data.error) || "服务暂时不可用，请稍后再试。");
+    }
+    return data;
+  }
+
+  function saveSession(user) {
+    currentUser = user;
+    writeJson(authStorageKey, user);
+    updateAccountUi();
+  }
+
+  function clearSession() {
+    currentUser = null;
+    try {
+      localStorage.removeItem(authStorageKey);
+    } catch (error) {
+      return;
+    }
+    updateAccountUi();
+  }
+
+  function restoreSession() {
+    const stored = readJson(authStorageKey, null);
+    if (stored && stored.token && stored.nickname) {
+      currentUser = stored;
+    }
+    updateAccountUi();
+  }
+
+  function updateAccountUi() {
+    els.settingsAccount.textContent = currentUser
+      ? `当前家庭：${currentUser.nickname}`
+      : "未登录（本地体验）";
+    els.settingsAccount.hidden = false;
+    els.logoutBtn.hidden = !currentUser;
+  }
+
+  function setSigninMode(mode) {
+    signinMode = mode === "signup" ? "signup" : "login";
+    const isSignup = signinMode === "signup";
+
+    els.signinLoginTab.classList.toggle("is-active", !isSignup);
+    els.signinSignupTab.classList.toggle("is-active", isSignup);
+    els.signinLoginTab.setAttribute("aria-selected", String(!isSignup));
+    els.signinSignupTab.setAttribute("aria-selected", String(isSignup));
+    els.signinConfirmPinField.hidden = !isSignup;
+    els.signinChildNicknameField.hidden = !isSignup;
+    els.signinSubmitBtn.textContent = isSignup ? "创建档案并进入" : "登录";
+    els.signinPin.setAttribute("autocomplete", isSignup ? "new-password" : "current-password");
+    els.signinError.textContent = "";
+  }
+
+  function validateSignin() {
+    const nickname = els.signinNickname.value.trim();
+    const pin = els.signinPin.value.trim();
+
+    if (!nickname || nickname.length > 24) {
+      return "请输入 1–24 个字的家庭昵称。";
+    }
+    if (!/^\d{4,6}$/.test(pin)) {
+      return "PIN 必须是 4–6 位数字。";
+    }
+    if (signinMode === "signup") {
+      if (els.signinConfirmPin.value.trim() !== pin) {
+        return "两次输入的 PIN 不一致。";
+      }
+      if (!els.consentTerms.checked) {
+        return "请先阅读并同意用户协议和儿童隐私政策。";
+      }
+    }
+    return "";
+  }
+
+  async function handleSigninSubmit(event) {
+    event.preventDefault();
+    const error = validateSignin();
+    if (error) {
+      els.signinError.textContent = error;
+      return;
+    }
+
+    els.signinSubmitBtn.disabled = true;
+    els.signinError.textContent = "";
+
+    const payload = {
+      nickname: els.signinNickname.value.trim(),
+      pin: els.signinPin.value.trim(),
+      childNickname: els.signinChildNickname.value.trim(),
+      voiceConsent: els.consentVoice.checked,
+      policyVersion,
+    };
+
+    try {
+      const user = await apiRequest(signinMode === "signup" ? "signup" : "login", payload);
+      saveSession(user);
+      els.signinPin.value = "";
+      els.signinConfirmPin.value = "";
+      showScreen("start");
+      els.startBtn.focus({ preventScroll: true });
+    } catch (requestError) {
+      els.signinError.textContent = requestError.message;
+    } finally {
+      els.signinSubmitBtn.disabled = false;
+    }
+  }
+
+  function recordPracticeResult(entry) {
+    if (!currentUser) {
+      return;
+    }
+    pendingResults.push({
+      sessionId: practiceSessionId,
+      familyId: currentUser.token,
+      module: entry.module,
+      questionId: entry.questionId,
+      answer: entry.answer,
+      correct: entry.correct,
+      createdAt: new Date().toISOString(),
+    });
+  }
+
+  async function flushResults() {
+    if (!currentUser || pendingResults.length === 0) {
+      return;
+    }
+    const results = pendingResults;
+    pendingResults = [];
+    try {
+      await apiRequest("record", { token: currentUser.token, results });
+    } catch (error) {
+      pendingResults.unshift(...results);
+    }
+  }
+
+  async function logoutUser() {
+    await flushResults();
+    if (currentUser) {
+      try {
+        await apiRequest("logout", { token: currentUser.token });
+      } catch (error) {
+        clearSession();
+      }
+    }
+    clearSession();
+    closeDialog(false);
+    showScreen("signin");
+    setSigninMode("login");
+    els.signinNickname.focus({ preventScroll: true });
+  }
 
   function makeDefaultRewards() {
     return {
@@ -1571,6 +1853,7 @@
     }
 
     sessionRewarded = true;
+    flushResults();
     awardStar();
     renderProgress();
     els.feedback.textContent = "获得一颗星星！";
@@ -1608,6 +1891,12 @@
     }
 
     if (option.correct) {
+      recordPracticeResult({
+        module: currentPractice,
+        questionId: currentItem ? currentItem.id : "",
+        answer: option.label,
+        correct: true,
+      });
       showCorrectAnswer();
       return;
     }
@@ -1624,10 +1913,11 @@
 
   function showScreen(name) {
     els.aboutScreen.hidden = name !== "about";
+    els.signinScreen.hidden = name !== "signin";
     els.startScreen.hidden = name !== "start";
     els.menuScreen.hidden = name !== "menu";
     els.practiceScreen.hidden = name !== "practice";
-    els.starBadge.hidden = name === "about";
+    els.starBadge.hidden = name === "about" || name === "signin";
     document.body.classList.toggle("is-practice", name === "practice");
     window.scrollTo(0, 0);
   }
@@ -1637,11 +1927,18 @@
   }
 
   function enterFromAbout() {
+    showScreen("signin");
+    setSigninMode("login");
+    els.signinNickname.focus({ preventScroll: true });
+  }
+
+  function enterGuest() {
     showScreen("start");
     els.startBtn.focus({ preventScroll: true });
   }
 
   function openMenu() {
+    flushResults();
     showScreen("menu");
     const firstCard = els.menuCards[0];
     if (firstCard) {
@@ -1658,6 +1955,7 @@
     currentItem = null;
     locked = false;
     sessionRewarded = false;
+    practiceSessionId = makeToken();
     renderQuestion();
     showScreen("practice");
     focusFirstAnswer();
@@ -1701,6 +1999,7 @@
 
     dialog.overlay.hidden = false;
     els.aboutScreen.inert = true;
+    els.signinScreen.inert = true;
     els.startScreen.inert = true;
     els.menuScreen.inert = true;
     els.practiceScreen.inert = true;
@@ -1726,6 +2025,7 @@
     const dialog = activeDialog;
     dialog.overlay.hidden = true;
     els.aboutScreen.inert = false;
+    els.signinScreen.inert = false;
     els.startScreen.inert = false;
     els.menuScreen.inert = false;
     els.practiceScreen.inert = false;
@@ -1780,6 +2080,7 @@
   }
 
   function goHome() {
+    flushResults();
     queue = [];
     previousItem = null;
     currentItem = null;
@@ -1792,11 +2093,18 @@
     els.startBtn.focus({ preventScroll: true });
   }
 
+  restoreSession();
   applyRewards();
   renderRewardsDialog();
   setRewardPanel("colors");
 
   els.aboutStartBtn.addEventListener("click", enterFromAbout);
+  els.signinBackBtn.addEventListener("click", openAbout);
+  els.signinLoginTab.addEventListener("click", () => setSigninMode("login"));
+  els.signinSignupTab.addEventListener("click", () => setSigninMode("signup"));
+  els.signinForm.addEventListener("submit", handleSigninSubmit);
+  els.signinGuestBtn.addEventListener("click", enterGuest);
+  els.logoutBtn.addEventListener("click", logoutUser);
   els.startAboutBtn.addEventListener("click", openAbout);
   els.startBtn.addEventListener("click", openMenu);
   els.menuBackBtn.addEventListener("click", goHome);

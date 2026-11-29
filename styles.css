@@ -1212,6 +1212,267 @@ body[data-background="night"] {
   margin-top: 16px;
 }
 
+.screen--signin {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 76px 20px 32px;
+  background:
+    radial-gradient(circle at 12% 8%, rgba(196, 226, 136, 0.3), transparent 34%),
+    radial-gradient(circle at 90% 88%, rgba(255, 217, 148, 0.24), transparent 32%),
+    var(--paper);
+}
+
+.signin-card {
+  width: min(100%, 440px);
+  padding: clamp(24px, 5vw, 36px);
+  border: 1px solid var(--green-line);
+  border-radius: 28px;
+  background: var(--surface);
+  box-shadow: 0 18px 50px rgba(53, 49, 35, 0.12);
+}
+
+.signin-eyebrow {
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.signin-title {
+  margin: 0 0 10px;
+  font-size: clamp(24px, 6vw, 30px);
+  font-weight: 800;
+}
+
+.signin-lead {
+  margin: 0 0 22px;
+  color: var(--ink-soft);
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+.signin-tabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 18px;
+  padding: 5px;
+  border-radius: 14px;
+  background: var(--green-soft);
+}
+
+.signin-tab {
+  flex: 1;
+  height: 42px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.signin-tab.is-active {
+  border-color: var(--green-line);
+  background: var(--surface);
+}
+
+.provider-buttons {
+  display: grid;
+  gap: 10px;
+}
+
+.provider-btn {
+  height: 48px;
+  border: 1px solid var(--green-line);
+  border-radius: 13px;
+  background: var(--paper);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.provider-btn:disabled {
+  color: var(--muted);
+  cursor: not-allowed;
+  opacity: 0.7;
+}
+
+.signin-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 20px 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.signin-divider::before,
+.signin-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--green-line);
+}
+
+.signin-form {
+  display: grid;
+  gap: 14px;
+}
+
+.field {
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.field input {
+  width: 100%;
+  height: 48px;
+  padding: 0 14px;
+  border: 1px solid var(--green-line);
+  border-radius: 12px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 16px;
+}
+
+.field input:focus {
+  border-color: var(--focus);
+  outline: 3px solid rgba(95, 122, 59, 0.22);
+}
+
+.consent-list {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--green-line);
+  border-radius: 14px;
+  background: var(--green-soft);
+}
+
+.consent-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  color: var(--ink-soft);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.consent-row input {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  margin: 2px 0 0;
+  accent-color: var(--focus);
+}
+
+.consent-row a {
+  color: var(--focus);
+  font-weight: 700;
+}
+
+.signin-error {
+  min-height: 20px;
+  margin: 0;
+  color: #a13b2f;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.signin-submit {
+  height: 52px;
+  border: 1px solid transparent;
+  border-radius: 14px;
+  background: var(--green);
+  font-size: 18px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.signin-submit:hover {
+  background: var(--green-hover);
+}
+
+.signin-guest {
+  width: 100%;
+  margin-top: 14px;
+  padding: 10px;
+  border: 0;
+  background: transparent;
+  color: var(--ink-soft);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.settings-account {
+  margin: -6px 0 16px;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.terms-body {
+  background: var(--paper);
+}
+
+.terms-page {
+  width: min(100%, 760px);
+  margin: 0 auto;
+  padding: 40px 20px 72px;
+  font-size: 15px;
+  line-height: 1.8;
+}
+
+.terms-header {
+  margin-bottom: 28px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--green-line);
+}
+
+.terms-header h1 {
+  margin: 0 0 8px;
+  font-size: clamp(24px, 5vw, 32px);
+}
+
+.terms-header p {
+  margin: 0 0 14px;
+  color: var(--muted);
+}
+
+.terms-back {
+  color: var(--focus);
+  font-weight: 700;
+}
+
+.terms-section {
+  margin-bottom: 32px;
+  padding: 24px;
+  border: 1px solid var(--green-line);
+  border-radius: 20px;
+  background: var(--surface);
+}
+
+.terms-section h2 {
+  margin: 0 0 16px;
+  font-size: 21px;
+}
+
+.terms-section h3 {
+  margin: 22px 0 6px;
+  font-size: 16px;
+}
+
+.terms-section p {
+  margin: 0 0 10px;
+  color: var(--ink-soft);
+}
+
 @media (max-width: 640px) {
   .about-inner {
     padding-top: 48px;

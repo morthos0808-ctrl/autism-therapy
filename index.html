@@ -108,6 +108,61 @@
       </div>
     </section>
 
+    <section id="screen-signin" class="screen screen--signin" aria-labelledby="signin-title" hidden>
+      <button id="signin-back-btn" class="corner-link" type="button">返回</button>
+      <div class="signin-card">
+        <p class="signin-eyebrow">家长 / 监护人</p>
+        <h1 id="signin-title" class="signin-title">登录 NestMind 巢思</h1>
+        <p class="signin-lead">登录后可保存练习进度、奖励记录和同意记录。</p>
+
+        <div class="signin-tabs" role="tablist" aria-label="登录方式">
+          <button id="signin-login-tab" class="signin-tab is-active" type="button" role="tab" aria-selected="true">登录</button>
+          <button id="signin-signup-tab" class="signin-tab" type="button" role="tab" aria-selected="false">创建档案</button>
+        </div>
+
+        <div class="provider-buttons" aria-label="第三方登录（暂未开放）">
+          <button class="provider-btn" type="button" disabled>使用 Google 继续（暂未开放）</button>
+          <button class="provider-btn" type="button" disabled>使用 Apple 继续（暂未开放）</button>
+        </div>
+        <div class="signin-divider"><span>或使用家庭昵称与 PIN</span></div>
+
+        <form id="signin-form" class="signin-form" novalidate>
+          <label class="field">
+            <span>家庭昵称</span>
+            <input id="signin-nickname" name="nickname" type="text" autocomplete="username" maxlength="24" required />
+          </label>
+          <label class="field">
+            <span>PIN（4–6 位数字）</span>
+            <input id="signin-pin" name="pin" type="password" inputmode="numeric" pattern="[0-9]{4,6}" autocomplete="current-password" maxlength="6" required />
+          </label>
+          <label id="confirm-pin-field" class="field" hidden>
+            <span>确认 PIN</span>
+            <input id="signin-confirm-pin" name="confirmPin" type="password" inputmode="numeric" pattern="[0-9]{4,6}" autocomplete="new-password" maxlength="6" />
+          </label>
+          <label id="child-nickname-field" class="field" hidden>
+            <span>孩子昵称（可选）</span>
+            <input id="signin-child-nickname" name="childNickname" type="text" maxlength="24" />
+          </label>
+
+          <div class="consent-list">
+            <label class="consent-row">
+              <input id="consent-terms" type="checkbox" />
+              <span>我已阅读并同意<a href="terms.html#agreement" target="_blank" rel="noopener">《用户服务协议》</a>和<a href="terms.html#privacy" target="_blank" rel="noopener">《儿童隐私政策》</a></span>
+            </label>
+            <label class="consent-row">
+              <input id="consent-voice" type="checkbox" />
+              <span>我单独同意孩子使用语音输入功能（当前版本未开放，可不勾选）</span>
+            </label>
+          </div>
+
+          <p id="signin-error" class="signin-error" role="status" aria-live="polite"></p>
+          <button id="signin-submit-btn" class="signin-submit" type="submit">登录</button>
+        </form>
+
+        <button id="signin-guest-btn" class="signin-guest" type="button">暂不登录，直接体验</button>
+      </div>
+    </section>
+
     <section id="screen-start" class="screen screen--start" aria-labelledby="start-title" hidden>
       <button id="start-about-btn" class="corner-link" type="button">关于我们</button>
       <div class="start-inner">
@@ -294,9 +349,11 @@
     <div id="settings-overlay" class="overlay" hidden>
       <div id="settings-dialog" class="dialog" role="dialog" aria-modal="true" aria-labelledby="settings-title">
         <h2 id="settings-title" class="dialog-title">设置</h2>
+        <p id="settings-account" class="settings-account" hidden></p>
         <div class="dialog-actions">
           <button id="restart-btn" class="dialog-btn dialog-btn--primary" type="button">重新开始</button>
           <button id="home-btn" class="dialog-btn dialog-btn--secondary" type="button">回到首页</button>
+          <button id="logout-btn" class="dialog-btn dialog-btn--secondary" type="button" hidden>退出登录</button>
           <button id="close-settings-btn" class="dialog-btn dialog-btn--quiet" type="button">关闭</button>
         </div>
       </div>
@@ -318,6 +375,7 @@
       </div>
     </div>
 
+    <script src="config.js" defer></script>
     <script src="app.js" defer></script>
   </body>
 </html>
