@@ -115,7 +115,7 @@ Deno.serve(async (req: Request) => {
       if (sessionError) {
         return json({ error: "创建会话失败，请稍后再试。" }, 500);
       }
-      return json({ token, nickname: family.nickname });
+      return json({ token, accountId: family.id, nickname: family.nickname });
     }
 
     if (body.action === "login") {
@@ -137,10 +137,10 @@ Deno.serve(async (req: Request) => {
       if (sessionError) {
         return json({ error: "创建会话失败，请稍后再试。" }, 500);
       }
-      return json({ token, nickname: family.nickname });
+      return json({ token, accountId: family.id, nickname: family.nickname });
     }
 
-    if (body.action === "record" || body.action === "logout") {
+    if (body.action === "record" || body.action === "logout" || body.action === "rewards" || body.action === "state") {
       const token = String(body.token || "");
       const { data: session } = await supabase
         .from("family_sessions")
@@ -158,6 +158,34 @@ Deno.serve(async (req: Request) => {
           .delete()
           .eq("token_hash", await digest(token));
         return json({ ok: true });
+      }
+
+      if (body.action === "rewards") {
+        const data = body.data && typeof body.data === "object" ? body.data : {};
+        const { error: upsertError } = await supabase
+          .from("family_rewards")
+          .upsert({
+            family_id: session.family_id,
+            data,
+            updated_at: new Date().toISOString(),
+          });
+        if (upsertError) {
+          return json({ error: "保存奖励记录失败。" }, 500);
+        }
+        return json({ saved: true });
+      }
+
+      if (body.action === "state") {
+        const { data: rewardRow } = await supabase
+          .from("family_rewards")
+          .select("data")
+          .eq("family_id", session.family_id)
+          .maybeSingle();
+        const { count } = await supabase
+          .from("practice_results")
+          .select("id", { count: "exact", head: true })
+          .eq("family_id", session.family_id);
+        return json({ rewards: rewardRow?.data || null, resultCount: count || 0 });
       }
 
       const incoming = Array.isArray(body.results) ? body.results.slice(0, 500) : [];

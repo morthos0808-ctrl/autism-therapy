@@ -33,13 +33,21 @@ create table if not exists public.practice_results (
 create index if not exists practice_results_family_created_idx
   on public.practice_results (family_id, created_at desc);
 
+create table if not exists public.family_rewards (
+  family_id uuid primary key references public.families(id) on delete cascade,
+  data jsonb not null default '{}'::jsonb,
+  updated_at timestamptz not null default now()
+);
+
 create index if not exists family_sessions_family_idx
   on public.family_sessions (family_id);
 
 alter table public.families enable row level security;
 alter table public.family_sessions enable row level security;
 alter table public.practice_results enable row level security;
+alter table public.family_rewards enable row level security;
 
 revoke all on public.families from anon, authenticated;
 revoke all on public.family_sessions from anon, authenticated;
 revoke all on public.practice_results from anon, authenticated;
+revoke all on public.family_rewards from anon, authenticated;

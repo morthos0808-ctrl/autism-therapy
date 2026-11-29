@@ -1279,6 +1279,54 @@ body[data-background="night"] {
   background: var(--surface);
 }
 
+.saved-accounts {
+  margin-bottom: 18px;
+  padding: 14px;
+  border: 1px solid var(--green-line);
+  border-radius: 14px;
+  background: var(--green-soft);
+}
+
+.saved-accounts-title {
+  margin: 0 0 10px;
+  color: var(--ink-soft);
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.saved-accounts-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.saved-account-btn {
+  min-height: 38px;
+  padding: 0 14px;
+  border: 1px solid var(--green-line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.saved-account-btn:hover {
+  background: var(--green-hover);
+}
+
+.saved-account-btn.is-current {
+  border-color: var(--focus);
+  color: var(--focus);
+}
+
+.saved-account-hint {
+  margin: 10px 0 0;
+  color: var(--ink-soft);
+  font-size: 13px;
+}
+
 .provider-buttons {
   display: grid;
   gap: 10px;

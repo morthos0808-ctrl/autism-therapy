@@ -120,6 +120,12 @@
           <button id="signin-signup-tab" class="signin-tab" type="button" role="tab" aria-selected="false">创建档案</button>
         </div>
 
+        <div id="saved-accounts" class="saved-accounts" hidden>
+          <p class="saved-accounts-title">本机账号</p>
+          <div id="saved-accounts-list" class="saved-accounts-list"></div>
+          <p id="saved-account-hint" class="saved-account-hint" hidden></p>
+        </div>
+
         <div class="provider-buttons" aria-label="第三方登录（暂未开放）">
           <button class="provider-btn" type="button" disabled>使用 Google 继续（暂未开放）</button>
           <button class="provider-btn" type="button" disabled>使用 Apple 继续（暂未开放）</button>
@@ -353,6 +359,7 @@
         <div class="dialog-actions">
           <button id="restart-btn" class="dialog-btn dialog-btn--primary" type="button">重新开始</button>
           <button id="home-btn" class="dialog-btn dialog-btn--secondary" type="button">回到首页</button>
+          <button id="switch-account-btn" class="dialog-btn dialog-btn--secondary" type="button" hidden>切换账号</button>
           <button id="logout-btn" class="dialog-btn dialog-btn--secondary" type="button" hidden>退出登录</button>
           <button id="close-settings-btn" class="dialog-btn dialog-btn--quiet" type="button">关闭</button>
         </div>

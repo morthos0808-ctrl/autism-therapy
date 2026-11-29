@@ -1118,6 +1118,7 @@
   };
 
   const REWARD_STORAGE_KEY = "autism-therapy-rewards-v1";
+  const rewardStorageKey = (accountId) => `${REWARD_STORAGE_KEY}:${accountId || "guest"}`;
 
   const COLOR_PALETTES = [
     {
@@ -1226,6 +1227,10 @@
     signinError: document.getElementById("signin-error"),
     signinSubmitBtn: document.getElementById("signin-submit-btn"),
     signinGuestBtn: document.getElementById("signin-guest-btn"),
+    savedAccounts: document.getElementById("saved-accounts"),
+    savedAccountsList: document.getElementById("saved-accounts-list"),
+    savedAccountHint: document.getElementById("saved-account-hint"),
+    switchAccountBtn: document.getElementById("switch-account-btn"),
     startAboutBtn: document.getElementById("start-about-btn"),
     startBtn: document.getElementById("start-btn"),
     menuBackBtn: document.getElementById("menu-back-btn"),
@@ -1279,8 +1284,10 @@
   const apiUrl = config.apiUrl || "";
   const policyVersion = config.policyVersion || "1.0";
   const authStorageKey = "autism-therapy-auth-v1";
+  const localAccountsKey = "autism-therapy-accounts-v1";
   const demoFamiliesKey = "autism-therapy-families-v1";
   const demoResultsKey = "autism-therapy-results-v1";
+  const demoRewardsKey = "autism-therapy-demo-rewards-v1";
 
   function readJson(key, fallback) {
     try {
@@ -1343,7 +1350,12 @@
       };
       families.push(family);
       writeJson(demoFamiliesKey, families);
-      return { token: `demo-${makeToken()}`, nickname: family.nickname };
+      return {
+        token: `demo-${makeToken()}`,
+        accountId: family.id,
+        nickname: family.nickname,
+        childNickname: family.childNickname,
+      };
     }
 
     if (action === "login") {
@@ -1354,14 +1366,36 @@
       if (!family) {
         throw new Error("昵称或 PIN 不正确。");
       }
-      return { token: `demo-${makeToken()}`, nickname: family.nickname };
+      return {
+        token: `demo-${makeToken()}`,
+        accountId: family.id,
+        nickname: family.nickname,
+        childNickname: family.childNickname,
+      };
     }
 
     if (action === "record") {
-      const results = readJson(demoResultsKey, []);
-      results.push(...payload.results);
-      writeJson(demoResultsKey, results);
+      const byFamily = readJson(demoResultsKey, {});
+      const key = payload.familyId || "guest";
+      byFamily[key] = [...(byFamily[key] || []), ...payload.results];
+      writeJson(demoResultsKey, byFamily);
       return { saved: payload.results.length };
+    }
+
+    if (action === "rewards") {
+      const byFamily = readJson(demoRewardsKey, {});
+      byFamily[payload.familyId || "guest"] = payload.data;
+      writeJson(demoRewardsKey, byFamily);
+      return { saved: true };
+    }
+
+    if (action === "state") {
+      const results = readJson(demoResultsKey, {});
+      const savedRewards = readJson(demoRewardsKey, {});
+      return {
+        rewards: savedRewards[payload.familyId || "guest"] || null,
+        resultCount: (results[payload.familyId || "guest"] || []).length,
+      };
     }
 
     return { ok: true };
@@ -1390,9 +1424,36 @@
     return data;
   }
 
+  function getLocalAccounts() {
+    const accounts = readJson(localAccountsKey, []);
+    return Array.isArray(accounts) ? accounts : [];
+  }
+
+  function rememberAccount(user) {
+    const accounts = getLocalAccounts();
+    const index = accounts.findIndex((entry) => entry.accountId === user.accountId);
+    const record = {
+      accountId: user.accountId,
+      nickname: user.nickname,
+      childNickname: user.childNickname || "",
+    };
+    if (index === -1) {
+      accounts.push(record);
+    } else {
+      accounts[index] = { ...accounts[index], ...record };
+    }
+    writeJson(localAccountsKey, accounts);
+  }
+
   function saveSession(user) {
-    currentUser = user;
-    writeJson(authStorageKey, user);
+    const session = { ...user, accountId: user.accountId || makeToken() };
+    currentUser = session;
+    writeJson(authStorageKey, session);
+    rememberAccount(session);
+    rewards = loadRewards();
+    applyRewards();
+    renderStarBadge();
+    renderSavedAccounts();
     updateAccountUi();
   }
 
@@ -1409,7 +1470,11 @@
   function restoreSession() {
     const stored = readJson(authStorageKey, null);
     if (stored && stored.token && stored.nickname) {
-      currentUser = stored;
+      currentUser = {
+        ...stored,
+        accountId: stored.accountId || makeToken(),
+      };
+      rememberAccount(currentUser);
     }
     updateAccountUi();
   }
@@ -1420,6 +1485,37 @@
       : "未登录（本地体验）";
     els.settingsAccount.hidden = false;
     els.logoutBtn.hidden = !currentUser;
+    els.switchAccountBtn.hidden = !currentUser;
+  }
+
+  function renderSavedAccounts() {
+    const accounts = getLocalAccounts();
+    els.savedAccounts.hidden = accounts.length === 0;
+    els.savedAccountsList.innerHTML = "";
+
+    accounts.forEach((account) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "saved-account-btn";
+      button.textContent = account.childNickname
+        ? `${account.nickname} · ${account.childNickname}`
+        : account.nickname;
+      button.classList.toggle("is-current", Boolean(currentUser && currentUser.accountId === account.accountId));
+      button.addEventListener("click", () => selectSavedAccount(account));
+      els.savedAccountsList.appendChild(button);
+    });
+  }
+
+  function selectSavedAccount(account) {
+    els.signinNickname.value = account.nickname;
+    els.signinPin.value = "";
+    els.savedAccountHint.textContent = `请输入「${account.nickname}」的 PIN。`;
+    els.savedAccountHint.hidden = false;
+    els.signinError.textContent = "";
+    setSigninMode("login");
+    els.savedAccountHint.textContent = `请输入「${account.nickname}」的 PIN。`;
+    els.savedAccountHint.hidden = false;
+    els.signinPin.focus({ preventScroll: true });
   }
 
   function setSigninMode(mode) {
@@ -1435,6 +1531,7 @@
     els.signinSubmitBtn.textContent = isSignup ? "创建档案并进入" : "登录";
     els.signinPin.setAttribute("autocomplete", isSignup ? "new-password" : "current-password");
     els.signinError.textContent = "";
+    els.savedAccountHint.hidden = true;
   }
 
   function validateSignin() {
@@ -1480,6 +1577,7 @@
     try {
       const user = await apiRequest(signinMode === "signup" ? "signup" : "login", payload);
       saveSession(user);
+      await syncAccountState();
       els.signinPin.value = "";
       els.signinConfirmPin.value = "";
       showScreen("start");
@@ -1491,13 +1589,37 @@
     }
   }
 
+  async function syncAccountState() {
+    if (!currentUser || !apiUrl) {
+      return;
+    }
+    try {
+      const state = await apiRequest("state", {
+        token: currentUser.token,
+        familyId: currentUser.accountId,
+      });
+      if (state && state.rewards) {
+        const normalized = normalizeRewards(state.rewards);
+        if (normalized) {
+          rewards = normalized;
+          writeJson(rewardStorageKey(currentUser.accountId), rewards);
+          applyRewards();
+          renderStarBadge();
+          renderRewardsDialog();
+        }
+      }
+    } catch (error) {
+      return;
+    }
+  }
+
   function recordPracticeResult(entry) {
     if (!currentUser) {
       return;
     }
     pendingResults.push({
       sessionId: practiceSessionId,
-      familyId: currentUser.token,
+      familyId: currentUser.accountId,
       module: entry.module,
       questionId: entry.questionId,
       answer: entry.answer,
@@ -1513,17 +1635,31 @@
     const results = pendingResults;
     pendingResults = [];
     try {
-      await apiRequest("record", { token: currentUser.token, results });
+      await apiRequest("record", {
+        token: currentUser.token,
+        familyId: currentUser.accountId,
+        results,
+      });
     } catch (error) {
       pendingResults.unshift(...results);
     }
   }
 
-  async function logoutUser() {
+  async function leaveAccount() {
     await flushResults();
     if (currentUser) {
+      const account = currentUser;
       try {
-        await apiRequest("logout", { token: currentUser.token });
+        await apiRequest("rewards", {
+          token: account.token,
+          familyId: account.accountId,
+          data: rewards,
+        });
+      } catch (error) {
+        writeJson(rewardStorageKey(account.accountId), rewards);
+      }
+      try {
+        await apiRequest("logout", { token: account.token });
       } catch (error) {
         clearSession();
       }
@@ -1532,8 +1668,14 @@
     closeDialog(false);
     showScreen("signin");
     setSigninMode("login");
+    renderSavedAccounts();
+    els.signinNickname.value = "";
+    els.signinPin.value = "";
     els.signinNickname.focus({ preventScroll: true });
   }
+
+  const logoutUser = leaveAccount;
+  const switchAccount = leaveAccount;
 
   function makeDefaultRewards() {
     return {
@@ -1550,48 +1692,52 @@
     return `${group}:${id}`;
   }
 
+  function normalizeRewards(parsed) {
+    if (!parsed || typeof parsed !== "object") {
+      return null;
+    }
+
+    const defaults = makeDefaultRewards();
+    const stars = Number.isFinite(parsed.stars) ? Math.max(0, Math.floor(parsed.stars)) : 0;
+    const unlocked = Array.isArray(parsed.unlocked)
+      ? parsed.unlocked.filter((key) => typeof key === "string")
+      : [];
+    const loaded = {
+      ...defaults,
+      ...parsed,
+      stars,
+      unlocked: Array.from(new Set([...defaults.unlocked, ...unlocked])),
+    };
+
+    Object.entries(REWARD_GROUPS).forEach(([group, config]) => {
+      const selectedId = loaded[config.selectedKey];
+      const isSelectable = config.items.some(
+        (item) => item.id === selectedId && loaded.unlocked.includes(rewardKey(group, selectedId)),
+      );
+      if (!isSelectable) {
+        loaded[config.selectedKey] = config.items[0].id;
+      }
+    });
+
+    return loaded;
+  }
+
   function loadRewards() {
     const defaults = makeDefaultRewards();
 
     try {
-      const raw = localStorage.getItem(REWARD_STORAGE_KEY);
+      const key = rewardStorageKey(currentUser ? currentUser.accountId : "guest");
+      const raw = localStorage.getItem(key);
       if (!raw) {
         return defaults;
       }
-
-      const parsed = JSON.parse(raw);
-      if (!parsed || typeof parsed !== "object") {
-        return defaults;
-      }
-
-      const stars = Number.isFinite(parsed.stars) ? Math.max(0, Math.floor(parsed.stars)) : 0;
-      const unlocked = Array.isArray(parsed.unlocked)
-        ? parsed.unlocked.filter((key) => typeof key === "string")
-        : [];
-      const loaded = {
-        ...defaults,
-        ...parsed,
-        stars,
-        unlocked: Array.from(new Set([...defaults.unlocked, ...unlocked])),
-      };
-
-      Object.entries(REWARD_GROUPS).forEach(([group, config]) => {
-        const selectedId = loaded[config.selectedKey];
-        const isSelectable = config.items.some(
-          (item) => item.id === selectedId && loaded.unlocked.includes(rewardKey(group, selectedId)),
-        );
-        if (!isSelectable) {
-          loaded[config.selectedKey] = config.items[0].id;
-        }
-      });
-
-      return loaded;
+      return normalizeRewards(JSON.parse(raw)) || defaults;
     } catch {
       return defaults;
     }
   }
 
-  let rewards = loadRewards();
+  let rewards = makeDefaultRewards();
 
   function shuffle(items) {
     for (let i = items.length - 1; i > 0; i -= 1) {
@@ -1602,10 +1748,18 @@
   }
 
   function saveRewards() {
+    const accountId = currentUser ? currentUser.accountId : "guest";
     try {
-      localStorage.setItem(REWARD_STORAGE_KEY, JSON.stringify(rewards));
+      localStorage.setItem(rewardStorageKey(accountId), JSON.stringify(rewards));
     } catch {
       return;
+    }
+    if (currentUser && apiUrl) {
+      apiRequest("rewards", {
+        token: currentUser.token,
+        familyId: accountId,
+        data: rewards,
+      }).catch(() => {});
     }
   }
 
@@ -1929,6 +2083,9 @@
   function enterFromAbout() {
     showScreen("signin");
     setSigninMode("login");
+    renderSavedAccounts();
+    els.signinNickname.value = "";
+    els.signinPin.value = "";
     els.signinNickname.focus({ preventScroll: true });
   }
 
@@ -2094,8 +2251,11 @@
   }
 
   restoreSession();
+  rewards = loadRewards();
   applyRewards();
+  renderStarBadge();
   renderRewardsDialog();
+  renderSavedAccounts();
   setRewardPanel("colors");
 
   els.aboutStartBtn.addEventListener("click", enterFromAbout);
@@ -2105,6 +2265,7 @@
   els.signinForm.addEventListener("submit", handleSigninSubmit);
   els.signinGuestBtn.addEventListener("click", enterGuest);
   els.logoutBtn.addEventListener("click", logoutUser);
+  els.switchAccountBtn.addEventListener("click", switchAccount);
   els.startAboutBtn.addEventListener("click", openAbout);
   els.startBtn.addEventListener("click", openMenu);
   els.menuBackBtn.addEventListener("click", goHome);
