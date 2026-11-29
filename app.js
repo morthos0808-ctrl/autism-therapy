@@ -1094,6 +1094,93 @@
     },
   };
 
+  const REWARD_STORAGE_KEY = "autism-therapy-rewards-v1";
+
+  const COLOR_PALETTES = [
+    {
+      id: "forest",
+      name: "森林绿",
+      cost: 0,
+      swatch: "#b9d878",
+      vars: {
+        "--green": "#b9d878",
+        "--green-hover": "#a9cc65",
+        "--green-active": "#9cbf58",
+        "--green-soft": "#eff7dc",
+        "--green-line": "#dce6c4",
+        "--focus": "#5f7a3b",
+      },
+    },
+    {
+      id: "sky",
+      name: "天空蓝",
+      cost: 2,
+      swatch: "#9dc8e8",
+      vars: {
+        "--green": "#9dc8e8",
+        "--green-hover": "#84b8dd",
+        "--green-active": "#6fa5cd",
+        "--green-soft": "#eaf5ff",
+        "--green-line": "#bcd9ee",
+        "--focus": "#3d6e92",
+      },
+    },
+    {
+      id: "lilac",
+      name: "丁香紫",
+      cost: 4,
+      swatch: "#b388eb",
+      vars: {
+        "--green": "#b388eb",
+        "--green-hover": "#9f6edb",
+        "--green-active": "#8b59c7",
+        "--green-soft": "#f3edfb",
+        "--green-line": "#d9c9ee",
+        "--focus": "#6b4697",
+      },
+    },
+    {
+      id: "sun",
+      name: "暖阳橙",
+      cost: 6,
+      swatch: "#f4a261",
+      vars: {
+        "--green": "#f4a261",
+        "--green-hover": "#e68f4d",
+        "--green-active": "#d37e3e",
+        "--green-soft": "#fff0df",
+        "--green-line": "#f2d5b5",
+        "--focus": "#9a5a22",
+      },
+    },
+  ];
+
+  const CHARACTERS = [
+    { id: "none", name: "不显示伙伴", cost: 0, glyph: "无" },
+    { id: "rabbit", name: "小兔伙伴", cost: 1, glyph: "兔" },
+    { id: "cat", name: "小猫伙伴", cost: 2, glyph: "猫" },
+    { id: "bear", name: "小熊伙伴", cost: 3, glyph: "熊" },
+  ];
+
+  const BACKGROUNDS = [
+    { id: "paper", name: "纸张背景", cost: 0, swatch: "#fffdf8" },
+    { id: "sky", name: "天空背景", cost: 3, swatch: "#e9f5ff" },
+    { id: "night", name: "星空背景", cost: 5, swatch: "#303b57" },
+  ];
+
+  const THEMES = [
+    { id: "classic", name: "经典主题", cost: 0, swatch: "#fff9ec" },
+    { id: "ocean", name: "海洋主题", cost: 4, swatch: "#e2f2f7" },
+    { id: "space", name: "太空主题", cost: 7, swatch: "#e9e5f7" },
+  ];
+
+  const REWARD_GROUPS = {
+    color: { label: "颜色", selectedKey: "selectedColor", items: COLOR_PALETTES },
+    character: { label: "角色", selectedKey: "selectedCharacter", items: CHARACTERS },
+    background: { label: "背景", selectedKey: "selectedBackground", items: BACKGROUNDS },
+    theme: { label: "练习主题", selectedKey: "selectedTheme", items: THEMES },
+  };
+
   const els = {
     aboutScreen: document.getElementById("screen-about"),
     startScreen: document.getElementById("screen-start"),
@@ -1106,11 +1193,23 @@
     menuCards: Array.from(document.querySelectorAll(".menu-card[data-module]")),
     settingsBtn: document.getElementById("settings-btn"),
     quitBtn: document.getElementById("quit-btn"),
-    overlay: document.getElementById("settings-overlay"),
-    dialog: document.getElementById("settings-dialog"),
+    settingsOverlay: document.getElementById("settings-overlay"),
+    settingsDialog: document.getElementById("settings-dialog"),
     closeSettingsBtn: document.getElementById("close-settings-btn"),
     restartBtn: document.getElementById("restart-btn"),
     homeBtn: document.getElementById("home-btn"),
+    starBadge: document.getElementById("star-badge"),
+    starCount: document.getElementById("star-count"),
+    rewardsOverlay: document.getElementById("rewards-overlay"),
+    rewardsDialog: document.getElementById("rewards-dialog"),
+    closeRewardsBtn: document.getElementById("close-rewards-btn"),
+    rewardBalance: document.getElementById("reward-balance"),
+    rewardPanels: {
+      colors: document.getElementById("reward-panel-colors"),
+      content: document.getElementById("reward-panel-content"),
+      collection: document.getElementById("reward-panel-collection"),
+    },
+    practiceCompanion: document.getElementById("practice-companion"),
     displayArea: document.getElementById("display-area"),
     answers: document.getElementById("answers"),
     feedback: document.getElementById("feedback"),
@@ -1125,9 +1224,69 @@
   let currentItem = null;
   let locked = false;
   let lastFocused = null;
+  let activeDialog = null;
   let currentPractice = "emotion";
   let sessionTotal = 0;
   let sessionIndex = 0;
+  let sessionRewarded = false;
+
+  function makeDefaultRewards() {
+    return {
+      stars: 0,
+      unlocked: ["color:forest", "character:none", "background:paper", "theme:classic"],
+      selectedColor: "forest",
+      selectedCharacter: "none",
+      selectedBackground: "paper",
+      selectedTheme: "classic",
+    };
+  }
+
+  function rewardKey(group, id) {
+    return `${group}:${id}`;
+  }
+
+  function loadRewards() {
+    const defaults = makeDefaultRewards();
+
+    try {
+      const raw = localStorage.getItem(REWARD_STORAGE_KEY);
+      if (!raw) {
+        return defaults;
+      }
+
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== "object") {
+        return defaults;
+      }
+
+      const stars = Number.isFinite(parsed.stars) ? Math.max(0, Math.floor(parsed.stars)) : 0;
+      const unlocked = Array.isArray(parsed.unlocked)
+        ? parsed.unlocked.filter((key) => typeof key === "string")
+        : [];
+      const loaded = {
+        ...defaults,
+        ...parsed,
+        stars,
+        unlocked: Array.from(new Set([...defaults.unlocked, ...unlocked])),
+      };
+
+      Object.entries(REWARD_GROUPS).forEach(([group, config]) => {
+        const selectedId = loaded[config.selectedKey];
+        const isSelectable = config.items.some(
+          (item) => item.id === selectedId && loaded.unlocked.includes(rewardKey(group, selectedId)),
+        );
+        if (!isSelectable) {
+          loaded[config.selectedKey] = config.items[0].id;
+        }
+      });
+
+      return loaded;
+    } catch {
+      return defaults;
+    }
+  }
+
+  let rewards = loadRewards();
 
   function shuffle(items) {
     for (let i = items.length - 1; i > 0; i -= 1) {
@@ -1135,6 +1294,158 @@
       [items[i], items[j]] = [items[j], items[i]];
     }
     return items;
+  }
+
+  function saveRewards() {
+    try {
+      localStorage.setItem(REWARD_STORAGE_KEY, JSON.stringify(rewards));
+    } catch {
+      return;
+    }
+  }
+
+  function renderStarBadge() {
+    els.starCount.textContent = String(rewards.stars);
+    els.starBadge.setAttribute("aria-label", `我的奖励，${rewards.stars} 颗星星`);
+  }
+
+  function applyRewards() {
+    const palette = COLOR_PALETTES.find((item) => item.id === rewards.selectedColor) || COLOR_PALETTES[0];
+    Object.entries(palette.vars).forEach(([property, value]) => {
+      document.documentElement.style.setProperty(property, value);
+    });
+
+    document.body.dataset.background = rewards.selectedBackground;
+    document.body.dataset.theme = rewards.selectedTheme;
+
+    const character = CHARACTERS.find((item) => item.id === rewards.selectedCharacter) || CHARACTERS[0];
+    els.practiceCompanion.textContent = character.glyph;
+    els.practiceCompanion.hidden = character.id === "none";
+
+    renderStarBadge();
+  }
+
+  function renderRewardCard(group, item) {
+    const config = REWARD_GROUPS[group];
+    const owned = rewards.unlocked.includes(rewardKey(group, item.id));
+    const selected = rewards[config.selectedKey] === item.id;
+    const affordable = rewards.stars >= item.cost;
+    const status = selected ? "使用中" : owned ? "点击使用" : affordable ? `${item.cost} 星解锁` : `需要 ${item.cost} 星`;
+    const preview = item.glyph
+      ? `<span class="reward-glyph">${item.glyph}</span>`
+      : `<span class="reward-swatch" style="background:${item.swatch}"></span>`;
+    const disabled = !owned && !affordable ? ' aria-disabled="true"' : "";
+
+    return `
+      <button
+        class="reward-card${selected ? " is-selected" : ""}"
+        type="button"
+        data-group="${group}"
+        data-id="${item.id}"
+        aria-pressed="${selected}"
+        ${disabled}
+      >
+        ${preview}
+        <span class="reward-card-body">
+          <span class="reward-card-name">${item.name}</span>
+          <span class="reward-card-meta">${status}</span>
+        </span>
+      </button>
+    `;
+  }
+
+  function renderRewardsDialog() {
+    els.rewardBalance.textContent = String(rewards.stars);
+
+    els.rewardPanels.colors.innerHTML = `
+      <h3 class="reward-section-title">自定义颜色</h3>
+      <p class="reward-note">使用星星解锁不同颜色，选择后立即应用。</p>
+      <div class="reward-grid">
+        ${COLOR_PALETTES.map((item) => renderRewardCard("color", item)).join("")}
+      </div>
+    `;
+
+    els.rewardPanels.content.innerHTML = `
+      <h3 class="reward-section-title">角色</h3>
+      <div class="reward-grid">
+        ${CHARACTERS.map((item) => renderRewardCard("character", item)).join("")}
+      </div>
+      <h3 class="reward-section-title">背景</h3>
+      <div class="reward-grid">
+        ${BACKGROUNDS.map((item) => renderRewardCard("background", item)).join("")}
+      </div>
+      <h3 class="reward-section-title">练习主题</h3>
+      <div class="reward-grid">
+        ${THEMES.map((item) => renderRewardCard("theme", item)).join("")}
+      </div>
+    `;
+
+    const collection = Object.entries(REWARD_GROUPS).flatMap(([group, config]) =>
+      config.items
+        .filter((item) => rewards.unlocked.includes(rewardKey(group, item.id)))
+        .map((item) => {
+          const selected = rewards[config.selectedKey] === item.id;
+          return `
+            <li class="collection-item">
+              <span class="collection-item-group">${config.label}</span>
+              <span class="collection-item-name">${item.name}</span>
+              <span class="collection-item-state">${selected ? "使用中" : "已拥有"}</span>
+            </li>
+          `;
+        }),
+    );
+
+    els.rewardPanels.collection.innerHTML = `
+      <h3 class="reward-section-title">我的收藏</h3>
+      <p class="reward-note">已获得 ${collection.length} 项奖励，当前还有 ${rewards.stars} 颗星星。</p>
+      <ul class="collection-list">${collection.join("")}</ul>
+    `;
+  }
+
+  function setRewardPanel(name) {
+    const panelName = els.rewardPanels[name] ? name : "colors";
+
+    Object.entries(els.rewardPanels).forEach(([key, panel]) => {
+      panel.hidden = key !== panelName;
+    });
+
+    els.rewardsDialog.querySelectorAll("[data-reward-panel]").forEach((button) => {
+      const active = button.dataset.rewardPanel === panelName;
+      button.classList.toggle("is-active", active);
+      button.setAttribute("aria-pressed", String(active));
+    });
+  }
+
+  function handleRewardCard(group, id) {
+    const config = REWARD_GROUPS[group];
+    if (!config) {
+      return;
+    }
+
+    const item = config.items.find((entry) => entry.id === id);
+    if (!item) {
+      return;
+    }
+
+    const key = rewardKey(group, id);
+    if (!rewards.unlocked.includes(key)) {
+      if (rewards.stars < item.cost) {
+        return;
+      }
+      rewards.stars -= item.cost;
+      rewards.unlocked.push(key);
+    }
+
+    rewards[config.selectedKey] = id;
+    saveRewards();
+    applyRewards();
+    renderRewardsDialog();
+  }
+
+  function awardStar() {
+    rewards.stars += 1;
+    saveRewards();
+    renderStarBadge();
   }
 
   function buildQuestions(type) {
@@ -1157,7 +1468,7 @@
     for (let index = 0; index < sessionTotal; index += 1) {
       const dot = document.createElement("span");
       dot.className = "progress-dot";
-      if (index < sessionIndex - 1) {
+      if (sessionRewarded || index < sessionIndex - 1) {
         dot.classList.add("is-done");
       } else if (index === sessionIndex - 1) {
         dot.classList.add("is-active");
@@ -1168,18 +1479,21 @@
     els.progressLabel.textContent = `${sessionIndex}/${sessionTotal}`;
   }
 
-  function buildNextButton() {
+  function buildNextButton(reward = false) {
     const nextButton = document.createElement("button");
     nextButton.id = "next-btn";
     nextButton.type = "button";
-    nextButton.className = "next-btn";
-    nextButton.textContent = "下一题";
-    nextButton.addEventListener("click", nextQuestion);
+    nextButton.className = reward ? "next-btn next-btn--reward" : "next-btn";
+    nextButton.textContent = reward ? "收集星星" : "下一题";
+    nextButton.addEventListener("click", reward ? collectStar : nextQuestion);
     return nextButton;
   }
 
   function renderQuestion() {
     if (queue.length === 0) {
+      if (sessionIndex >= sessionTotal) {
+        return;
+      }
       queue = buildQuestions(currentPractice);
       sessionTotal = queue.length;
       sessionIndex = 0;
@@ -1220,11 +1534,33 @@
     els.answers.classList.remove("answers--two");
     els.answers.classList.add("answers--one");
 
-    const nextButton = buildNextButton();
+    const isFinalQuestion = sessionIndex >= sessionTotal && !sessionRewarded;
+    const nextButton = buildNextButton(isFinalQuestion);
     els.answers.appendChild(nextButton);
 
     els.feedback.textContent = currentItem && currentItem.success ? currentItem.success : "对了！";
     nextButton.focus({ preventScroll: true });
+  }
+
+  function collectStar() {
+    if (sessionRewarded || sessionIndex < sessionTotal) {
+      return;
+    }
+
+    sessionRewarded = true;
+    awardStar();
+    renderProgress();
+    els.feedback.textContent = "获得一颗星星！";
+    els.answers.innerHTML = "";
+
+    const doneButton = document.createElement("button");
+    doneButton.id = "next-btn";
+    doneButton.type = "button";
+    doneButton.className = "next-btn";
+    doneButton.textContent = "返回菜单";
+    doneButton.addEventListener("click", openMenu);
+    els.answers.appendChild(doneButton);
+    doneButton.focus({ preventScroll: true });
   }
 
   function hideWrongAnswer(button) {
@@ -1268,6 +1604,8 @@
     els.startScreen.hidden = name !== "start";
     els.menuScreen.hidden = name !== "menu";
     els.practiceScreen.hidden = name !== "practice";
+    els.starBadge.hidden = name === "about";
+    document.body.classList.toggle("is-practice", name === "practice");
     window.scrollTo(0, 0);
   }
 
@@ -1296,55 +1634,97 @@
     previousItem = null;
     currentItem = null;
     locked = false;
+    sessionRewarded = false;
     renderQuestion();
     showScreen("practice");
     focusFirstAnswer();
   }
 
   function nextQuestion() {
+    if (sessionRewarded || sessionIndex >= sessionTotal) {
+      return;
+    }
     renderQuestion();
     focusFirstAnswer();
   }
 
-  function openSettings() {
-    if (!els.overlay.hidden) {
+  function openDialog(kind) {
+    if (activeDialog) {
       return;
     }
 
+    const isSettings = kind === "settings";
+    const dialog = isSettings
+      ? {
+          overlay: els.settingsOverlay,
+          element: els.settingsDialog,
+          trigger: els.settingsBtn,
+          closeButton: els.closeSettingsBtn,
+        }
+      : {
+          overlay: els.rewardsOverlay,
+          element: els.rewardsDialog,
+          trigger: els.starBadge,
+          closeButton: els.closeRewardsBtn,
+        };
+
     lastFocused = document.activeElement;
-    els.overlay.hidden = false;
+    activeDialog = dialog;
+
+    if (!isSettings) {
+      setRewardPanel("colors");
+      renderRewardsDialog();
+    }
+
+    dialog.overlay.hidden = false;
     els.aboutScreen.inert = true;
     els.startScreen.inert = true;
     els.menuScreen.inert = true;
     els.practiceScreen.inert = true;
-    els.settingsBtn.setAttribute("aria-expanded", "true");
-    els.closeSettingsBtn.focus({ preventScroll: true });
+    els.starBadge.inert = true;
+    dialog.trigger.setAttribute("aria-expanded", "true");
+    dialog.closeButton.focus({ preventScroll: true });
     document.addEventListener("keydown", handleDialogKeydown);
   }
 
-  function closeSettings(returnFocus = true) {
-    if (els.overlay.hidden) {
+  function openSettings() {
+    openDialog("settings");
+  }
+
+  function openRewards() {
+    openDialog("rewards");
+  }
+
+  function closeDialog(returnFocus = true) {
+    if (!activeDialog) {
       return;
     }
 
-    els.overlay.hidden = true;
+    const dialog = activeDialog;
+    dialog.overlay.hidden = true;
     els.aboutScreen.inert = false;
     els.startScreen.inert = false;
     els.menuScreen.inert = false;
     els.practiceScreen.inert = false;
-    els.settingsBtn.setAttribute("aria-expanded", "false");
+    els.starBadge.inert = false;
+    dialog.trigger.setAttribute("aria-expanded", "false");
     document.removeEventListener("keydown", handleDialogKeydown);
+    activeDialog = null;
 
     if (returnFocus) {
-      const focusTarget = lastFocused instanceof HTMLElement ? lastFocused : els.settingsBtn;
+      const focusTarget = lastFocused instanceof HTMLElement ? lastFocused : dialog.trigger;
       focusTarget.focus({ preventScroll: true });
     }
   }
 
   function handleDialogKeydown(event) {
+    if (!activeDialog) {
+      return;
+    }
+
     if (event.key === "Escape") {
       event.preventDefault();
-      closeSettings();
+      closeDialog();
       return;
     }
 
@@ -1352,7 +1732,9 @@
       return;
     }
 
-    const focusable = Array.from(els.dialog.querySelectorAll("button:not(:disabled)"));
+    const focusable = Array.from(
+      activeDialog.element.querySelectorAll('button:not(:disabled):not([aria-disabled="true"])'),
+    );
     if (focusable.length === 0) {
       return;
     }
@@ -1370,7 +1752,7 @@
   }
 
   function restartSession() {
-    closeSettings(false);
+    closeDialog(false);
     startSession(currentPractice);
   }
 
@@ -1381,10 +1763,15 @@
     locked = false;
     sessionTotal = 0;
     sessionIndex = 0;
-    closeSettings(false);
+    sessionRewarded = false;
+    closeDialog(false);
     showScreen("start");
     els.startBtn.focus({ preventScroll: true });
   }
+
+  applyRewards();
+  renderRewardsDialog();
+  setRewardPanel("colors");
 
   els.aboutStartBtn.addEventListener("click", enterFromAbout);
   els.startAboutBtn.addEventListener("click", openAbout);
@@ -1394,14 +1781,35 @@
     card.addEventListener("click", () => startSession(card.dataset.module));
   });
   els.settingsBtn.addEventListener("click", openSettings);
+  els.starBadge.addEventListener("click", openRewards);
   els.quitBtn.addEventListener("click", openMenu);
-  els.closeSettingsBtn.addEventListener("click", () => closeSettings());
+  els.closeSettingsBtn.addEventListener("click", () => closeDialog());
+  els.closeRewardsBtn.addEventListener("click", () => closeDialog());
   els.restartBtn.addEventListener("click", restartSession);
   els.homeBtn.addEventListener("click", goHome);
 
-  els.overlay.addEventListener("click", (event) => {
-    if (event.target === els.overlay) {
-      closeSettings();
+  els.rewardsDialog.addEventListener("click", (event) => {
+    const navButton = event.target.closest("[data-reward-panel]");
+    if (navButton) {
+      setRewardPanel(navButton.dataset.rewardPanel);
+      return;
+    }
+
+    const card = event.target.closest(".reward-card");
+    if (card && card.getAttribute("aria-disabled") !== "true") {
+      handleRewardCard(card.dataset.group, card.dataset.id);
+    }
+  });
+
+  els.settingsOverlay.addEventListener("click", (event) => {
+    if (event.target === els.settingsOverlay) {
+      closeDialog();
+    }
+  });
+
+  els.rewardsOverlay.addEventListener("click", (event) => {
+    if (event.target === els.rewardsOverlay) {
+      closeDialog();
     }
   });
 })();

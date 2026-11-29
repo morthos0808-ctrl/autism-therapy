@@ -21,6 +21,22 @@
     <link rel="preload" as="image" href="assets/emotion-confused.png" />
   </head>
   <body>
+    <button
+      id="star-badge"
+      class="star-badge"
+      type="button"
+      aria-label="我的奖励"
+      aria-haspopup="dialog"
+      aria-expanded="false"
+      aria-controls="rewards-dialog"
+      hidden
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <path d="M12 2.8l2.8 5.7 6.3.9-4.6 4.4 1.1 6.3-5.6-3-5.6 3 1.1-6.3L2.9 9.4l6.3-.9z" />
+      </svg>
+      <span id="star-count" class="star-count">0</span>
+    </button>
+
     <section id="screen-about" class="screen screen--about" aria-labelledby="about-title">
       <div class="about-inner">
         <header class="about-hero">
@@ -266,6 +282,7 @@
         <p id="practice-prompt" class="prompt">这是什么表情？</p>
         <div class="stage">
           <div id="display-area" class="face" role="img" aria-label="练习图片"></div>
+          <div id="practice-companion" class="practice-companion" aria-hidden="true" hidden></div>
         </div>
         <div id="answers" class="answers" role="group" aria-label="选择答案"></div>
         <div class="feedback-slot">
@@ -282,6 +299,22 @@
           <button id="home-btn" class="dialog-btn dialog-btn--secondary" type="button">回到首页</button>
           <button id="close-settings-btn" class="dialog-btn dialog-btn--quiet" type="button">关闭</button>
         </div>
+      </div>
+    </div>
+
+    <div id="rewards-overlay" class="overlay" hidden>
+      <div id="rewards-dialog" class="dialog dialog--rewards" role="dialog" aria-modal="true" aria-labelledby="rewards-title">
+        <h2 id="rewards-title" class="dialog-title">我的奖励</h2>
+        <div class="reward-balance">当前星星 <strong id="reward-balance">0</strong></div>
+        <div class="reward-nav" aria-label="奖励分类">
+          <button class="reward-nav-btn is-active" type="button" data-reward-panel="colors" aria-pressed="true">自定义颜色</button>
+          <button class="reward-nav-btn" type="button" data-reward-panel="content" aria-pressed="false">解锁新内容</button>
+          <button class="reward-nav-btn" type="button" data-reward-panel="collection" aria-pressed="false">我的收藏</button>
+        </div>
+        <div id="reward-panel-colors" class="reward-panel" role="region" aria-label="自定义颜色"></div>
+        <div id="reward-panel-content" class="reward-panel" role="region" aria-label="解锁新内容" hidden></div>
+        <div id="reward-panel-collection" class="reward-panel" role="region" aria-label="我的收藏" hidden></div>
+        <button id="close-rewards-btn" class="dialog-btn dialog-btn--quiet" type="button">关闭</button>
       </div>
     </div>
 
