@@ -677,6 +677,29 @@
       `,
     },
     {
+      id: "clothes",
+      name: "衣服",
+      colors: ["red", "blue", "yellow"],
+      render: (hex) => `
+        <path d="M72 58 l20 -12 q8 12 16 0 l20 12 22 24 -20 16 -10 -12 v62 H80 V86 l-10 12 -20 -16 Z" fill="${hex}" stroke="${STROKE}" stroke-width="2.4" stroke-linejoin="round" />
+        <path d="M92 46 q8 22 16 0" fill="none" stroke="${STROKE}" stroke-width="2.4" />
+        <path d="M100 72 v58" fill="none" stroke="#FFFFFF" stroke-opacity="0.28" stroke-width="3" stroke-linecap="round" />
+      `,
+    },
+    {
+      id: "toy-box",
+      name: "玩具收纳盒",
+      colors: ["green", "blue", "yellow"],
+      render: (hex) => `
+        <rect x="58" y="98" width="84" height="12" rx="4" fill="${hex}" stroke="${STROKE}" stroke-width="2.4" />
+        <rect x="48" y="108" width="104" height="46" rx="6" fill="${hex}" stroke="${STROKE}" stroke-width="2.4" />
+        <rect x="68" y="70" width="30" height="28" rx="5" fill="#E85D5D" stroke="${STROKE}" stroke-width="2.4" />
+        <rect x="104" y="64" width="30" height="34" rx="5" fill="#5D7FE8" stroke="${STROKE}" stroke-width="2.4" />
+        <path d="M138 50 q13 13 0 26 q-13 -13 0 -26 Z" fill="#F2D77C" stroke="${STROKE}" stroke-width="2.1" stroke-linejoin="round" />
+        <path d="M66 124 h68" stroke="#FFFFFF" stroke-opacity="0.55" stroke-width="4" stroke-linecap="round" />
+      `,
+    },
+    {
       id: "tv",
       name: "电视",
       colors: ["red", "blue", "purple"],
@@ -1024,40 +1047,40 @@
     {
       id: "daily-wash-end",
       prompt: "洗完手后，下一步做什么？",
-      display: makeScene("towel"),
-      displayLabel: "一条毛巾",
+      display: makeObject("towel", "green"),
+      displayLabel: "一条绿色毛巾",
       options: makeOptionSet("用毛巾擦干手", ["把手放进口里", "直接跑开"]),
       success: "对了，要把手擦干。",
     },
     {
       id: "daily-brush-start",
       prompt: "刷牙前要做什么？",
-      display: makeScene("paste"),
-      displayLabel: "牙刷和牙膏",
+      display: makeObject("toothpaste", "blue"),
+      displayLabel: "一支蓝色牙膏",
       options: makeOptionSet("挤出牙膏", ["穿上鞋", "打开电视"]),
       success: "对了，先挤出牙膏。",
     },
     {
       id: "daily-brush-end",
       prompt: "刷牙后要做什么？",
-      display: makeScene("rinse"),
-      displayLabel: "一杯水",
+      display: makeObject("tooth-cup", "red"),
+      displayLabel: "一个红色牙杯",
       options: makeOptionSet("漱口并擦嘴", ["把牙膏吃掉", "马上睡觉"]),
       success: "对了，要漱口并擦嘴。",
     },
     {
       id: "daily-dress",
       prompt: "早上起床后，先做什么？",
-      display: makeScene("clothes"),
-      displayLabel: "一件衣服",
+      display: makeObject("clothes", "yellow"),
+      displayLabel: "一件黄色衣服",
       options: makeOptionSet("穿衣服", ["整理玩具", "刷牙"]),
       success: "很好，先穿好衣服。",
     },
     {
       id: "daily-tidy",
       prompt: "玩完玩具后，应该做什么？",
-      display: makeScene("tidy"),
-      displayLabel: "玩具和收纳盒",
+      display: makeObject("toy-box", "green"),
+      displayLabel: "玩具和绿色收纳盒",
       options: makeOptionSet("把玩具放回原处", ["把玩具丢在地上", "藏起来"]),
       success: "对了，玩完要整理好。",
     },
