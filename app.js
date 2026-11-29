@@ -11,7 +11,7 @@
     </svg>
   `;
 
-  const EMOTIONS = [
+  const LEGACY_EMOTIONS = [
     {
       id: "happy",
       label: "开心",
@@ -459,6 +459,43 @@
     },
   ];
 
+  const EMOTIONS = [
+    { id: "excited", label: "兴奋的", image: "assets/emotion-excited.png" },
+    { id: "happy", label: "开心的", image: "assets/emotion-happy.png" },
+    { id: "calm", label: "平静的", image: "assets/emotion-calm.png" },
+    { id: "proud", label: "自豪的", image: "assets/emotion-proud.png" },
+    { id: "nervous", label: "紧张的", image: "assets/emotion-nervous.png" },
+    { id: "worried", label: "担心的", image: "assets/emotion-worried.png" },
+    { id: "lonely", label: "孤单的", image: "assets/emotion-lonely.png" },
+    { id: "disappointed", label: "失望的", image: "assets/emotion-disappointed.png" },
+    { id: "angry", label: "生气的", image: "assets/emotion-angry.png" },
+    { id: "sad", label: "难过的", image: "assets/emotion-sad.png" },
+    { id: "afraid", label: "害怕的", image: "assets/emotion-afraid.png" },
+    { id: "confused", label: "困惑的", image: "assets/emotion-confused.png" },
+  ];
+
+  const emotionImageSources = EMOTIONS.map((emotion) => emotion.image);
+  const preloadedEmotionImages = new Map();
+
+  function preloadEmotionImages() {
+    emotionImageSources.forEach((src) => {
+      if (preloadedEmotionImages.has(src)) {
+        return;
+      }
+
+      const image = new Image();
+      image.decoding = "async";
+      image.src = src;
+      preloadedEmotionImages.set(src, image);
+
+      if (typeof image.decode === "function") {
+        image.decode().catch(() => {});
+      }
+    });
+  }
+
+  preloadEmotionImages();
+
   const COGNITIVE_COLORS = [
     { id: "red", name: "红色", hex: "#E85D5D" },
     { id: "blue", name: "蓝色", hex: "#5D7FE8" },
@@ -849,7 +886,7 @@
     return {
       id: emotion.id,
       prompt: "这是什么表情？",
-      display: emotion.face,
+      display: `<img src="${emotion.image}" alt="" loading="eager" decoding="async" />`,
       displayLabel: `${emotion.label}的脸`,
       options: makeOptionSet(emotion.label, distractors),
       success: `对了，这是${emotion.label}。`,
