@@ -728,6 +728,8 @@
     },
   ];
 
+  let objectImageConfig = {};
+
   const makeObject = (itemId, colorId) => {
     const item = COGNITIVE_ITEMS.find((i) => i.id === itemId);
     if (!item) {
@@ -1290,7 +1292,6 @@
   let currentUser = null;
   let pendingResults = [];
   let practiceSessionId = null;
-  let objectImageConfig = {};
 
   const config = window.AUTISM_THERAPY_CONFIG || {};
   const apiUrl = config.apiUrl || "";
@@ -1801,7 +1802,8 @@
   }
 
   function getObjectImageOverride(itemId, colorId) {
-    const byItem = objectImageConfig[itemId];
+    const config = objectImageConfig || {};
+    const byItem = config[itemId];
     if (!byItem) {
       return "";
     }
