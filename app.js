@@ -2235,7 +2235,7 @@
       return;
     }
     const rows = [];
-    COGNITIVE_ITEMS.filter((item) => !item.images).forEach((item) => {
+    COGNITIVE_ITEMS.forEach((item) => {
       const colors = item.colors && item.colors.length ? item.colors : ["default"];
       colors.forEach((colorId) => {
         const override = getObjectImageOverride(item.id, colorId);
