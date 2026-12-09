@@ -295,11 +295,42 @@
               </svg>
             </span>
             <span class="menu-card-text">
-              <span class="menu-card-title">生活技能</span>
-              <span class="menu-card-desc">洗手、刷牙、穿衣、整理</span>
+              <span class="menu-card-title">生活技�?/span>
+              <span class="menu-card-desc">洗手、刷牙、穿衣、整�?/span>
+            </span>
+          </button>
+          <button id="config-entry-btn" class="menu-card" type="button" data-module="config">
+            <span class="menu-card-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+                <path d="M4 7h11" />
+                <path d="M15 7l-2.5-2.5M15 7l-2.5 2.5" />
+                <rect x="3" y="11" width="18" height="9" rx="2.5" />
+                <circle cx="8.5" cy="15.5" r="1.2" />
+                <path d="M11 17l2.2-2.2 1.6 1.6 1.8-1.8L19 17" />
+              </svg>
+            </span>
+            <span class="menu-card-text">
+              <span class="menu-card-title">图片配置</span>
+              <span class="menu-card-desc">为练习物品上传生活照片</span>
             </span>
           </button>
         </div>
+      </main>
+    </section>
+
+    <section id="screen-config" class="screen screen--config" aria-labelledby="config-title" hidden>
+      <header class="config-header">
+        <button id="config-back-btn" class="icon-btn" type="button" aria-label="返回">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+            <path d="M15 18l-6-6 6-6" />
+          </svg>
+        </button>
+      </header>
+      <main class="config-main">
+        <p class="menu-eyebrow">自定义</p>
+        <h1 id="config-title" class="menu-title">图片配置</h1>
+        <p class="config-lead">给基础认知练习里的物品上传生活中的照片（PNG/JPEG/任意图片）。不上传则使用默认图片。</p>
+        <div id="config-list" class="config-list"></div>
       </main>
     </section>
 

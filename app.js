@@ -734,6 +734,11 @@
       return "";
     }
 
+    const override = getObjectImageOverride(itemId, colorId);
+    if (override) {
+      return `<img src="${override}" alt="" class="object-image" loading="eager" decoding="async" />`;
+    }
+
     if (item.images) {
       const fallbackId = item.colors && item.colors[0];
       const src = item.images[colorId] || item.images[fallbackId];
@@ -1119,6 +1124,9 @@
 
   const REWARD_STORAGE_KEY = "autism-therapy-rewards-v1";
   const rewardStorageKey = (accountId) => `${REWARD_STORAGE_KEY}:${accountId || "guest"}`;
+  const OBJECT_IMAGE_STORAGE_KEY = "autism-therapy-object-images-v1";
+  const objectImageStorageKey = (accountId) => `${OBJECT_IMAGE_STORAGE_KEY}:${accountId || "guest"}`;
+  const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
 
   const COLOR_PALETTES = [
     {
@@ -1210,6 +1218,7 @@
     signinScreen: document.getElementById("screen-signin"),
     startScreen: document.getElementById("screen-start"),
     menuScreen: document.getElementById("screen-menu"),
+    configScreen: document.getElementById("screen-config"),
     practiceScreen: document.getElementById("screen-practice"),
     aboutStartBtn: document.getElementById("about-start-btn"),
     signinBackBtn: document.getElementById("signin-back-btn"),
@@ -1234,6 +1243,8 @@
     startAboutBtn: document.getElementById("start-about-btn"),
     startBtn: document.getElementById("start-btn"),
     menuBackBtn: document.getElementById("menu-back-btn"),
+    configBackBtn: document.getElementById("config-back-btn"),
+    configList: document.getElementById("config-list"),
     logoutBtn: document.getElementById("logout-btn"),
     settingsAccount: document.getElementById("settings-account"),
     menuCards: Array.from(document.querySelectorAll(".menu-card[data-module]")),
@@ -1279,6 +1290,7 @@
   let currentUser = null;
   let pendingResults = [];
   let practiceSessionId = null;
+  let objectImageConfig = {};
 
   const config = window.AUTISM_THERAPY_CONFIG || {};
   const apiUrl = config.apiUrl || "";
@@ -1451,9 +1463,11 @@
     writeJson(authStorageKey, session);
     rememberAccount(session);
     rewards = loadRewards();
+    objectImageConfig = loadObjectImageConfig();
     applyRewards();
     renderStarBadge();
     renderSavedAccounts();
+    renderConfigList();
     updateAccountUi();
   }
 
@@ -1464,6 +1478,8 @@
     } catch (error) {
       return;
     }
+    objectImageConfig = loadObjectImageConfig();
+    renderConfigList();
     updateAccountUi();
   }
 
@@ -1476,6 +1492,7 @@
       };
       rememberAccount(currentUser);
     }
+    objectImageConfig = loadObjectImageConfig();
     updateAccountUi();
   }
 
@@ -1735,6 +1752,96 @@
     } catch {
       return defaults;
     }
+  }
+
+  function getAccountId() {
+    return currentUser ? currentUser.accountId : "guest";
+  }
+
+  function normalizeObjectImageConfig(parsed) {
+    if (!parsed || typeof parsed !== "object") {
+      return {};
+    }
+    const next = {};
+    COGNITIVE_ITEMS.forEach((item) => {
+      const byItem = parsed[item.id];
+      if (!byItem || typeof byItem !== "object") {
+        return;
+      }
+      const colors = item.colors && item.colors.length ? item.colors : ["default"];
+      colors.forEach((colorId) => {
+        const entry = byItem[colorId];
+        if (entry && typeof entry === "object" && typeof entry.dataUrl === "string" && entry.dataUrl.indexOf("data:image") === 0) {
+          if (!next[item.id]) {
+            next[item.id] = {};
+          }
+          next[item.id][colorId] = { dataUrl: entry.dataUrl, name: typeof entry.name === "string" ? entry.name : "" };
+        }
+      });
+    });
+    return next;
+  }
+
+  function loadObjectImageConfig() {
+    try {
+      const raw = localStorage.getItem(objectImageStorageKey(getAccountId()));
+      return raw ? normalizeObjectImageConfig(JSON.parse(raw)) : {};
+    } catch {
+      return {};
+    }
+  }
+
+  function saveObjectImageConfig() {
+    try {
+      localStorage.setItem(objectImageStorageKey(getAccountId()), JSON.stringify(objectImageConfig));
+    } catch {
+      return false;
+    }
+    return true;
+  }
+
+  function getObjectImageOverride(itemId, colorId) {
+    const byItem = objectImageConfig[itemId];
+    if (!byItem) {
+      return "";
+    }
+    const entry = byItem[colorId] || byItem.default;
+    return entry && entry.dataUrl ? entry.dataUrl : "";
+  }
+
+  function setObjectImageOverride(itemId, colorId, dataUrl, name) {
+    if (!objectImageConfig[itemId]) {
+      objectImageConfig[itemId] = {};
+    }
+    objectImageConfig[itemId][colorId] = { dataUrl, name: name || "" };
+    if (!saveObjectImageConfig()) {
+      delete objectImageConfig[itemId][colorId];
+      if (Object.keys(objectImageConfig[itemId]).length === 0) {
+        delete objectImageConfig[itemId];
+      }
+      return "保存失败，图片可能太大。请换一张更小的图片。";
+    }
+    return "";
+  }
+
+  function clearObjectImageOverride(itemId, colorId) {
+    if (!objectImageConfig[itemId]) {
+      return;
+    }
+    delete objectImageConfig[itemId][colorId];
+    if (Object.keys(objectImageConfig[itemId]).length === 0) {
+      delete objectImageConfig[itemId];
+    }
+    saveObjectImageConfig();
+  }
+
+  function readFileAsDataUrl(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || ""));
+      reader.onerror = () => reject(new Error("读取图片失败。"));
+      reader.readAsDataURL(file);
+    });
   }
 
   let rewards = makeDefaultRewards();
@@ -2070,10 +2177,105 @@
     els.signinScreen.hidden = name !== "signin";
     els.startScreen.hidden = name !== "start";
     els.menuScreen.hidden = name !== "menu";
+    if (els.configScreen) {
+      els.configScreen.hidden = name !== "config";
+    }
     els.practiceScreen.hidden = name !== "practice";
-    els.starBadge.hidden = name === "about" || name === "signin";
+    els.starBadge.hidden = name === "about" || name === "signin" || name === "config";
     document.body.classList.toggle("is-practice", name === "practice");
     window.scrollTo(0, 0);
+  }
+
+  function getObjectColorName(colorId) {
+    const color = COGNITIVE_COLORS.find((entry) => entry.id === colorId);
+    return color ? color.name : "";
+  }
+
+  function renderConfigList() {
+    if (!els.configList) {
+      return;
+    }
+    const rows = [];
+    COGNITIVE_ITEMS.forEach((item) => {
+      const colors = item.colors && item.colors.length ? item.colors : ["default"];
+      colors.forEach((colorId) => {
+        const override = getObjectImageOverride(item.id, colorId);
+        const preview = makeObject(item.id, colorId);
+        const colorName = getObjectColorName(colorId);
+        const label = colorName ? `${item.name}?${colorName}?` : item.name;
+        const status = override ? "????????" : "??????";
+        rows.push(`
+          <article class="config-item" data-item-id="${item.id}" data-color-id="${colorId}">
+            <div class="config-preview">${preview}</div>
+            <div class="config-meta">
+              <p class="config-name">${label}</p>
+              <p class="config-status">${status}</p>
+              <div class="config-actions">
+                <label class="config-upload-btn">
+                  <span>????</span>
+                  <input class="config-file-input" type="file" accept="image/*" data-item-id="${item.id}" data-color-id="${colorId}" />
+                </label>
+                <button class="config-reset-btn" type="button" data-action="reset-object-image" data-item-id="${item.id}" data-color-id="${colorId}" ${override ? "" : "disabled"}>????</button>
+              </div>
+              <p class="config-msg" role="status" aria-live="polite"></p>
+            </div>
+          </article>
+        `);
+      });
+    });
+    els.configList.innerHTML = rows.join("");
+  }
+
+  async function handleConfigFileChange(input) {
+    const itemId = input.dataset.itemId;
+    const colorId = input.dataset.colorId;
+    const row = input.closest(".config-item");
+    const msg = row ? row.querySelector(".config-msg") : null;
+    const file = input.files && input.files[0];
+    if (!itemId || !colorId || !file) {
+      return;
+    }
+    if (!file.type || !file.type.startsWith("image/")) {
+      if (msg) msg.textContent = "????????PNG/JPEG ???";
+      input.value = "";
+      return;
+    }
+    if (file.size > MAX_IMAGE_BYTES) {
+      if (msg) msg.textContent = "???????? 2MB ??????";
+      input.value = "";
+      return;
+    }
+    if (msg) msg.textContent = "??????...";
+    try {
+      const dataUrl = await readFileAsDataUrl(file);
+      const error = setObjectImageOverride(itemId, colorId, dataUrl, file.name);
+      if (error) {
+        if (msg) msg.textContent = error;
+      } else {
+        renderConfigList();
+      }
+    } catch (error) {
+      if (msg) msg.textContent = "???????????";
+    } finally {
+      input.value = "";
+    }
+  }
+
+  function handleConfigListClick(event) {
+    const button = event.target.closest('[data-action="reset-object-image"]');
+    if (!button) {
+      return;
+    }
+    clearObjectImageOverride(button.dataset.itemId, button.dataset.colorId);
+    renderConfigList();
+  }
+
+  function openConfig() {
+    renderConfigList();
+    showScreen("config");
+    if (els.configBackBtn) {
+      els.configBackBtn.focus({ preventScroll: true });
+    }
   }
 
   function openAbout() {
@@ -2252,10 +2454,12 @@
 
   restoreSession();
   rewards = loadRewards();
+  objectImageConfig = loadObjectImageConfig();
   applyRewards();
   renderStarBadge();
   renderRewardsDialog();
   renderSavedAccounts();
+  renderConfigList();
   setRewardPanel("colors");
 
   els.aboutStartBtn.addEventListener("click", enterFromAbout);
@@ -2269,8 +2473,26 @@
   els.startAboutBtn.addEventListener("click", openAbout);
   els.startBtn.addEventListener("click", openMenu);
   els.menuBackBtn.addEventListener("click", goHome);
+  if (els.configBackBtn) {
+    els.configBackBtn.addEventListener("click", openMenu);
+  }
+  if (els.configList) {
+    els.configList.addEventListener("change", (event) => {
+      const input = event.target.closest(".config-file-input");
+      if (input) {
+        handleConfigFileChange(input);
+      }
+    });
+    els.configList.addEventListener("click", handleConfigListClick);
+  }
   els.menuCards.forEach((card) => {
-    card.addEventListener("click", () => startSession(card.dataset.module));
+    card.addEventListener("click", () => {
+      if (card.dataset.module === "config") {
+        openConfig();
+        return;
+      }
+      startSession(card.dataset.module);
+    });
   });
   els.settingsBtn.addEventListener("click", openSettings);
   els.starBadge.addEventListener("click", openRewards);
