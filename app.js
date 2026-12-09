@@ -474,27 +474,6 @@
     { id: "confused", label: "困惑的", image: "assets/emotion-confused.png" },
   ];
 
-  const emotionImageSources = EMOTIONS.map((emotion) => emotion.image);
-  const preloadedEmotionImages = new Map();
-
-  function preloadEmotionImages() {
-    emotionImageSources.forEach((src) => {
-      if (preloadedEmotionImages.has(src)) {
-        return;
-      }
-
-      const image = new Image();
-      image.decoding = "async";
-      image.src = src;
-      preloadedEmotionImages.set(src, image);
-
-      if (typeof image.decode === "function") {
-        image.decode().catch(() => {});
-      }
-    });
-  }
-
-  preloadEmotionImages();
 
   const COGNITIVE_COLORS = [
     { id: "red", name: "红色", hex: "#E85D5D" },
@@ -758,31 +737,7 @@
     `;
   };
 
-  const cognitiveImageSources = Array.from(
-    new Set(
-      COGNITIVE_ITEMS.flatMap((item) => (item.images ? Object.values(item.images) : [])),
-    ),
-  );
-  const preloadedCognitiveImages = new Map();
 
-  function preloadCognitiveImages() {
-    cognitiveImageSources.forEach((src) => {
-      if (preloadedCognitiveImages.has(src)) {
-        return;
-      }
-
-      const image = new Image();
-      image.decoding = "async";
-      image.src = src;
-      preloadedCognitiveImages.set(src, image);
-
-      if (typeof image.decode === "function") {
-        image.decode().catch(() => {});
-      }
-    });
-  }
-
-  preloadCognitiveImages();
 
   const SCENE_COLORS = {
     green: "#b9d878",
@@ -1092,6 +1047,48 @@
       success: "对了，玩完要整理好。",
     },
   ];
+
+  function collectTrainingImageSources() {
+    const srcs = [];
+    EMOTIONS.forEach((item) => { if (item && item.image) srcs.push(item.image); });
+    COGNITIVE_ITEMS.forEach((item) => {
+      if (item && item.images) {
+        Object.values(item.images).forEach((src) => { if (src) srcs.push(src); });
+      }
+    });
+    const questionGroups = [EXPRESSION_QUESTIONS, SOCIAL_QUESTIONS, DAILY_QUESTIONS];
+    questionGroups.forEach((group) => {
+      (group || []).forEach((q) => {
+        if (!q || typeof q.display !== "string") {
+          return;
+        }
+        const match = q.display.match(/src="([^"]+)"/);
+        if (match && match[1]) {
+          srcs.push(match[1]);
+        }
+      });
+    });
+    return Array.from(new Set(srcs));
+  }
+
+  const preloadedImages = new Map();
+
+  function preloadTrainingImages() {
+    collectTrainingImageSources().forEach((src) => {
+      if (!src || preloadedImages.has(src)) {
+        return;
+      }
+      const image = new Image();
+      image.decoding = "async";
+      image.src = src;
+      preloadedImages.set(src, image);
+      if (typeof image.decode === "function") {
+        image.decode().catch(() => {});
+      }
+    });
+  }
+
+  preloadTrainingImages();
 
   const TRAININGS = {
     emotion: {
@@ -1846,6 +1843,46 @@
     });
   }
 
+  function loadImageElement(src) {
+    return new Promise((resolve, reject) => {
+      const image = new Image();
+      image.onload = () => resolve(image);
+      image.onerror = () => reject(new Error("图片无法读取。"));
+      image.src = src;
+    });
+  }
+
+  async function compressImageDataUrl(dataUrl, fileType) {
+    const image = await loadImageElement(dataUrl);
+    const width = image.naturalWidth || image.width;
+    const height = image.naturalHeight || image.height;
+    if (!width || !height) {
+      return dataUrl;
+    }
+    const maxSide = 1280;
+    const scale = Math.min(1, maxSide / Math.max(width, height));
+    const targetW = Math.max(1, Math.round(width * scale));
+    const targetH = Math.max(1, Math.round(height * scale));
+    const canvas = document.createElement("canvas");
+    canvas.width = targetW;
+    canvas.height = targetH;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) {
+      return dataUrl;
+    }
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, targetW, targetH);
+    ctx.drawImage(image, 0, 0, targetW, targetH);
+    const outputType = fileType === "image/png" ? "image/png" : "image/jpeg";
+    let quality = outputType === "image/jpeg" ? 0.86 : undefined;
+    let out = canvas.toDataURL(outputType, quality);
+    while (outputType === "image/jpeg" && out.length > MAX_IMAGE_BYTES * 1.37 && quality > 0.5) {
+      quality -= 0.1;
+      out = canvas.toDataURL(outputType, quality);
+    }
+    return out;
+  }
+
   let rewards = makeDefaultRewards();
 
   function shuffle(items) {
@@ -2198,14 +2235,14 @@
       return;
     }
     const rows = [];
-    COGNITIVE_ITEMS.forEach((item) => {
+    COGNITIVE_ITEMS.filter((item) => !item.images).forEach((item) => {
       const colors = item.colors && item.colors.length ? item.colors : ["default"];
       colors.forEach((colorId) => {
         const override = getObjectImageOverride(item.id, colorId);
         const preview = makeObject(item.id, colorId);
         const colorName = getObjectColorName(colorId);
-        const label = colorName ? `${item.name}?${colorName}?` : item.name;
-        const status = override ? "????????" : "??????";
+        const label = colorName ? `${item.name}（${colorName}）` : item.name;
+        const status = override ? "已使用自定义图片" : "使用默认图片";
         rows.push(`
           <article class="config-item" data-item-id="${item.id}" data-color-id="${colorId}">
             <div class="config-preview">${preview}</div>
@@ -2214,10 +2251,10 @@
               <p class="config-status">${status}</p>
               <div class="config-actions">
                 <label class="config-upload-btn">
-                  <span>????</span>
-                  <input class="config-file-input" type="file" accept="image/*" data-item-id="${item.id}" data-color-id="${colorId}" />
+                  <span>上传照片</span>
+                  <input class="config-file-input" type="file" accept="image/*,.png,.jpg,.jpeg,.webp,.heic,.heif" data-item-id="${item.id}" data-color-id="${colorId}" />
                 </label>
-                <button class="config-reset-btn" type="button" data-action="reset-object-image" data-item-id="${item.id}" data-color-id="${colorId}" ${override ? "" : "disabled"}>????</button>
+                <button class="config-reset-btn" type="button" data-action="reset-object-image" data-item-id="${item.id}" data-color-id="${colorId}" ${override ? "" : "disabled"}>恢复默认</button>
               </div>
               <p class="config-msg" role="status" aria-live="polite"></p>
             </div>
@@ -2237,19 +2274,24 @@
     if (!itemId || !colorId || !file) {
       return;
     }
-    if (!file.type || !file.type.startsWith("image/")) {
-      if (msg) msg.textContent = "????????PNG/JPEG ???";
+    const isImage = (file.type && file.type.startsWith("image/")) || /\.(png|jpe?g|webp|gif|bmp|heic|heif)$/i.test(file.name || "");
+    if (!isImage) {
+      if (msg) msg.textContent = "请选择图片文件（PNG/JPEG 等）。";
       input.value = "";
       return;
     }
-    if (file.size > MAX_IMAGE_BYTES) {
-      if (msg) msg.textContent = "???????? 2MB ??????";
-      input.value = "";
-      return;
-    }
-    if (msg) msg.textContent = "??????...";
+    if (msg) msg.textContent = "正在读取图片...";
     try {
-      const dataUrl = await readFileAsDataUrl(file);
+      let dataUrl = await readFileAsDataUrl(file);
+      try {
+        dataUrl = await compressImageDataUrl(dataUrl, file.type || "");
+      } catch (error) {
+        // keep original dataUrl when compression is unavailable
+      }
+      if (dataUrl.length > MAX_IMAGE_BYTES * 1.37) {
+        if (msg) msg.textContent = "图片太大，请选择更小的图片。";
+        return;
+      }
       const error = setObjectImageOverride(itemId, colorId, dataUrl, file.name);
       if (error) {
         if (msg) msg.textContent = error;
@@ -2257,7 +2299,7 @@
         renderConfigList();
       }
     } catch (error) {
-      if (msg) msg.textContent = "???????????";
+      if (msg) msg.textContent = "读取图片失败，请重试。";
     } finally {
       input.value = "";
     }
