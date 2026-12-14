@@ -1,0 +1,44 @@
+name: Deploy NestMindAutism
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Create production config
+        run: |
+          cat > config.js <<'EOF'
+          window.AUTISM_THERAPY_CONFIG = {
+            apiUrl: "${{ secrets.API_URL }}",
+            siteName: "NestMindAutism",
+            siteUrl: "https://nestmindautism.com",
+            policyVersion: "1.0",
+          };
+          EOF
+
+      - name: Upload site to server
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USER }}
+          key: ${{ secrets.SSH_KEY }}
+          source: "index.html,terms.html,styles.css,app.js,config.js,assets/*"
+          target: ${{ secrets.DEPLOY_PATH }}
+          overwrite: true
+          strip_components: 0
+
+      - name: Reload Nginx
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USER }}
+          key: ${{ secrets.SSH_KEY }}
+          script: |
+            sudo nginx -t && sudo systemctl reload nginx
