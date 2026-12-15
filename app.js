@@ -1186,12 +1186,6 @@
     },
   ];
 
-  const CHARACTERS = [
-    { id: "none", name: "不显示伙伴", cost: 0, glyph: "无" },
-    { id: "rabbit", name: "小兔伙伴", cost: 1, glyph: "兔" },
-    { id: "cat", name: "小猫伙伴", cost: 2, glyph: "猫" },
-    { id: "bear", name: "小熊伙伴", cost: 3, glyph: "熊" },
-  ];
 
   const BACKGROUNDS = [
     { id: "paper", name: "纸张背景", cost: 0, swatch: "#fffdf8" },
@@ -1207,7 +1201,6 @@
 
   const REWARD_GROUPS = {
     color: { label: "颜色", selectedKey: "selectedColor", items: COLOR_PALETTES },
-    character: { label: "角色", selectedKey: "selectedCharacter", items: CHARACTERS },
     background: { label: "背景", selectedKey: "selectedBackground", items: BACKGROUNDS },
     theme: { label: "练习主题", selectedKey: "selectedTheme", items: THEMES },
   };
@@ -1265,7 +1258,7 @@
       content: document.getElementById("reward-panel-content"),
       collection: document.getElementById("reward-panel-collection"),
     },
-    practiceCompanion: document.getElementById("practice-companion"),
+    settingsBtn: document.getElementById("settings-btn"),
     displayArea: document.getElementById("display-area"),
     answers: document.getElementById("answers"),
     feedback: document.getElementById("feedback"),
@@ -1695,9 +1688,8 @@
   function makeDefaultRewards() {
     return {
       stars: 0,
-      unlocked: ["color:forest", "character:none", "background:paper", "theme:classic"],
+      unlocked: ["color:forest", "background:paper", "theme:classic"],
       selectedColor: "forest",
-      selectedCharacter: "none",
       selectedBackground: "paper",
       selectedTheme: "classic",
     };
@@ -1715,7 +1707,7 @@
     const defaults = makeDefaultRewards();
     const stars = Number.isFinite(parsed.stars) ? Math.max(0, Math.floor(parsed.stars)) : 0;
     const unlocked = Array.isArray(parsed.unlocked)
-      ? parsed.unlocked.filter((key) => typeof key === "string")
+      ? parsed.unlocked.filter((key) => typeof key === "string" && !key.startsWith("character:"))
       : [];
     const loaded = {
       ...defaults,
@@ -1723,6 +1715,8 @@
       stars,
       unlocked: Array.from(new Set([...defaults.unlocked, ...unlocked])),
     };
+
+    delete loaded.selectedCharacter;
 
     Object.entries(REWARD_GROUPS).forEach(([group, config]) => {
       const selectedId = loaded[config.selectedKey];
@@ -1923,10 +1917,6 @@
     document.body.dataset.background = rewards.selectedBackground;
     document.body.dataset.theme = rewards.selectedTheme;
 
-    const character = CHARACTERS.find((item) => item.id === rewards.selectedCharacter) || CHARACTERS[0];
-    els.practiceCompanion.textContent = character.glyph;
-    els.practiceCompanion.hidden = character.id === "none";
-
     renderStarBadge();
   }
 
@@ -1971,10 +1961,6 @@
     `;
 
     els.rewardPanels.content.innerHTML = `
-      <h3 class="reward-section-title">角色</h3>
-      <div class="reward-grid">
-        ${CHARACTERS.map((item) => renderRewardCard("character", item)).join("")}
-      </div>
       <h3 class="reward-section-title">背景</h3>
       <div class="reward-grid">
         ${BACKGROUNDS.map((item) => renderRewardCard("background", item)).join("")}

@@ -794,22 +794,6 @@ body[data-background="night"] {
   box-shadow: 0 14px 34px rgba(85, 96, 55, 0.07);
 }
 
-.practice-companion {
-  position: absolute;
-  bottom: 14px;
-  left: 14px;
-  display: grid;
-  place-items: center;
-  width: 46px;
-  height: 46px;
-  border: 1px solid var(--green-line);
-  border-radius: 50%;
-  background: var(--surface);
-  color: var(--ink);
-  font-size: 19px;
-  font-weight: 800;
-  box-shadow: 0 6px 16px rgba(52, 53, 38, 0.12);
-}
 
 .face {
   width: clamp(180px, 36vw, 250px);
